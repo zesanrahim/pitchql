@@ -8,10 +8,10 @@ Plain-English rules first, symbols later. One decision per entry: what, why (and
 
 - [~] Total order over events with equal or duplicate timestamps: sequencing uses (period, t, seq), windows use the clock only (see 1.7). [PROPOSED by Kieran, to be approved; provisional]
 - [~] Which 25 Hz tracking source: IDSSE. [PROPOSED by Kieran, to be approved] (see D-001). Metrica stays as a fallback sample
-- [ ] What counts as one possession, and do patterns reset when it changes
+- [~] What counts as one possession, and do patterns reset when it changes: derived from on-ball events, no reset unless the author scopes it (see 1.8, D-023). Dead-ball stops still open. [PROPOSED by Kieran, to be approved]
 - [~] Which clock do time windows use: game clock (see 1.7). [PROPOSED by Kieran, to be approved]
 - [ ] Negation over intervals; repetition
-- [ ] Players outside the 360 `visible_area` (true / false / unknown)
+- [ ] Players outside the 360 `visible_area` (true / false / unknown). Reviewer asks about lower and upper bounds: see `docs/feedback.md` item 1
 - [ ] Press-trap: "ahead of the ball" measured at the regain or at the next pass
 - [ ] Press-trap: "regain" as any touch or as established control
 
@@ -161,7 +161,7 @@ Where each part comes from:
 **Lineup changes take effect at their place in the event order (proposed).** A substitution, temporary exit or red card changes `players(R, ·)` from the next event in the total order (section 4), not from its timestamp. So if a `Substitution` and a pass share a timestamp, the substitute is on the pitch for the pass only if the pass comes after the substitution in StatsBomb's `index` order. A tracking frame sees every change from events at an earlier or equal time.
 - Why: two events can share a timestamp, and the answer must not depend on how ties happen to be broken. In practice substitutions happen while the ball is out of play, so such ties should be rare.
 - Depends on: the total-order rule (open question above).
-- **[PROPOSED by Kieran, to be approved]** Adopted as written (D-016). The total-order rule it depends on is now proposed in 1.7 as (`period`, `t`, `seq`). The last sentence ("a tracking frame sees every change from events at an earlier or equal time") is held back until the event-to-frame alignment in 1.7 is settled.
+- **[PROPOSED by Kieran, to be approved]** Adopted as written (D-016). The total-order rule it depends on is now proposed in 1.7 as (`period`, `t`, `seq`). The last sentence ("a tracking frame sees every change from events at an earlier or equal time") is now backed by the event-to-frame rule in 1.7: frame `k` sees every event with `t <= t_k`.
 
 **Metrica: on the pitch from first to last tracked frame (proposed).** A Metrica player is on the pitch from their first non-`NaN` frame to their last non-`NaN` frame in each period. A `NaN` inside that span means the player is on the pitch but their position is unknown, so conditions on that player's position evaluate to unknown, as for a player outside the 360 visible area. If the Metrica event file has substitution events, they are used instead (to verify).
 - Why: a `NaN` can mean "substituted off" or "not tracked for a moment", and the two must not be confused. A substituted player cannot come back on, so a player's span has no real gaps from substitutions.
@@ -262,7 +262,31 @@ How `seq` is assigned per source:
 - **Extension path:** add `end` and `during` later. Adding them does not change any existing pattern, because the default stays "start time". Do this before the freeze date.
 - **Not affected:** tracking state is interval-valued regardless (required by the program document); that is separate from event durations.
 
-**Still open in 1.7:** how events line up with 25 Hz frames (including: does an event at time `t` see the frame at `t`?).
+**Event-to-frame alignment (decided for now, pending two IDSSE checks below).** Tracking state is interval-valued: frame `k` at time `t_k` holds over `[t_k, t_k + 0.04 s)`. An event at time `t` sees the last frame at or before `t`, the frame whose interval contains `t`. An event exactly on a frame time sees that frame. Conversely, frame `k` sees every event with `t <= t_k`.
+- **Why:** it never uses a future frame. Tier-1 live feeds have none, so offline and live runs give the same answer for the same pattern.
+- **Cost:** the frame can be up to 0.04 s stale (about 0.3 m for a sprinting player), below the timing noise of the event data.
+- **StatsBomb 360:** no alignment needed. A freeze frame belongs to its own event (`event_uuid`).
+- **Rejected:** nearest frame (can pick a future frame, so live and offline can disagree); interpolating between frames (precision the data does not have; heavier semantics).
+- **IDSSE check 2 (kick-off vs first frame), done on the sample:** the kick-off event is at 13:30:12.230 UTC and the first tracked frame (`N=10000`) is at 13:30:12.600, so the first frame is 0.37 s *after* the kick-off. Frame times are on a 0.04 s grid, but not one anchored to the kick-off. Take the period start from the kick-off event, so frame `t` values are 0.37 + 0.04k. Events before the first frame (the kick-off pass itself) see no frame, so conditions on tracking at them are unknown.
+- **Source timing quality (data issue, not part of the language).** Compared on the same test (event position vs ball position by frame offset, passes and shots/plays only):
+
+  | source | best offset | median gap at best offset | median gap, no shift |
+  |---|---|---|---|
+  | Metrica (823 events, sample game 1) | 0.00 s | 0.35 m | 0.35 m |
+  | IDSSE (903 events, J03WMX) | about 0.45 s early (0.44 s first half, 0.48 s second) | 4.1 to 4.5 m | 4.9 to 5.2 m |
+
+  Metrica events carry tracking frame numbers, so they line up by construction. IDSSE event times are late and noisy (likely hand-tagged). The language does not correct for this: it assumes each source's times are right. Each loader may take an optional `event_time_offset` (seconds, default 0), kept outside the language. **Evaluation runs use 0**, so nothing is tuned on the reference events (independence rule). Report the IDSSE lag as a known error source for patterns that read tracking at an event's time (e.g. P01), and optionally add a sensitivity run with a 0.45 s shift. Metrica stays as a second source, with clean timing.
+
+### 1.8 Possession **[PROPOSED by Kieran, to be approved]**
+
+**Possession is derived by the language from events, not read from a source label (D-023).** StatsBomb has a numbered `possession` label, IDSSE's `BallPossessionPhase` is closer to a per-event counter (1,292 distinct values over 1,333 events in the sample), and Metrica has nothing. A language that relied on one source's label would change with the source.
+
+- **Team in possession:** the team of the most recent on-ball event. On-ball types (from 1.4): pass, cross, shot, carry, receipt, dribble, miscontrol, recovery. Off-ball types (pressure, foul, card, substitution) do not change it. A tackle or duel counts only for the team that wins the ball (exact rule to settle with the `turnover` definition in section 3).
+- **One possession:** a maximal run of on-ball events by the same team within one period. It ends when the other team makes an on-ball event, or the period ends (D-005).
+- **A source that lacks some on-ball types** (IDSSE records no receipts or carries) uses the ones it has. The rule is the same; the boundaries may sit a little later.
+- **Patterns do not reset when possession changes.** Forced by P01: it starts with their build-up and ends with our regain, so it must cross a change. Possession is an optional scope the author writes in (`possession_scope` in the corpus: 12 patterns), meaning "all of this happens inside one possession". Whether a pattern is scoped is the author's choice, not a default.
+- **StatsBomb's `possession` label is a check, not an input.** Report how often the derived possessions agree with StatsBomb's, and diagnose the differences. This keeps the independence rule (the corpus's tier-A labels come from StatsBomb flags).
+- **Open:** does a dead-ball stop (throw-in, free kick, goal kick) end a possession? Decide against the corpus patterns that use `possession_scope` (e.g. the free-kick restart pattern).
 
 ## 2. Type system
 
@@ -413,3 +437,11 @@ Template:
 - **Decision:** an event field is in one of three states. It has a value; it is **none** (does not apply, e.g. the recipient of a failed pass), so a condition on it is false; or it is **unknown** (the source should have it but does not, e.g. a missing location), so a condition on it is unknown.
 - **Why:** a failed pass is recorded data, not missing data. In the IDSSE sample, completed passes carry a `Recipient` and unsuccessful ones do not. Treating that as unknown would wrongly turn real results into "possible".
 - **Status:** agreed Kieran for now; team not yet confirmed. May change once the visible-area question (open) is settled.
+
+### D-023: Possession is derived from on-ball events; no reset by default (1.8)
+- **Decision:** the team in possession is the team of the most recent on-ball event; one possession is a run of on-ball events by one team within a period. Patterns do not reset when possession changes; possession is an optional scope the author writes in.
+- **Why:** only StatsBomb provides a usable possession label (IDSSE and Metrica do not), so reading it would make the language depend on the source. P01 needs a pattern to cross a possession change.
+- **Forced by:** P01 (crosses a change); 12 patterns use `possession_scope`.
+- **Rejected:** each source's own label (IDSSE has none); reset on every change (breaks P01).
+- **Open:** dead-ball stops; which tackles and duels count as on-ball.
+- **Status:** agreed Kieran; team not yet confirmed.
