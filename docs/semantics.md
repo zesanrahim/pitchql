@@ -12,8 +12,8 @@ Plain-English rules first, symbols later. One decision per entry: what, why (and
 - [~] Which clock do time windows use: game clock (see 1.7). [PROPOSED by Kieran, to be approved]
 - [ ] Negation over intervals; repetition
 - [~] Players outside the 360 `visible_area`: try every placement of the unseen players (see 1.5). [PROPOSED, to be approved] Reviewer asks about lower and upper bounds: see `docs/feedback.md` item 1
-- [ ] Press-trap: "ahead of the ball" measured at the regain or at the next pass
-- [ ] Press-trap: "regain" as any touch or as established control
+- [~] Press-trap: "ahead of the ball" is measured at the regain (see `queries/P01.pql`). [PROPOSED by Kieran, to be approved]
+- [~] Press-trap: "regain" is a recovery, interception or won tackle; no established control needed (see `queries/P01.pql`). [PROPOSED by Kieran, to be approved]
 
 ## 1. Data model
 
@@ -659,3 +659,16 @@ Template:
 - **Why / forced by:** P01, P08, P09, P23, P30.
 - **Rejected:** a plain list of listed players.
 - **Status:** proposed, to be approved.
+
+### D-033: One match per ending event, covering the most time (section 4)
+- **Decision:** when several matches end at the same event, only the one that starts earliest is returned.
+- **Why / forced by:** P01. Four build-up passes should give one match, not one each for the last 2, 3 and 4.
+- **Rejected:** returning every combination (the same play reported many times).
+- **Status:** proposed by Kieran, to be approved.
+
+### D-034: Other events may fall between steps, and steps may overlap when written so (section 4)
+- **Decision:** a sequence does not require its events to be adjacent. A step may be placed to overlap an earlier one (P01: presses during the build-up, before the back-pass). All steps stay within one period (D-005).
+- **Why / forced by:** P01. Pressing often starts while the opponent is still building up.
+- **Rejected:** steps must be adjacent; steps must be strictly one after another.
+- **Open:** how overlap is written (section 3).
+- **Status:** proposed by Kieran, to be approved.

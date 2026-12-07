@@ -1,0 +1,35 @@
+-- P01 press-trap (rough draft; syntax not final)
+--
+-- Source: "opponent builds up on the left, our press forces a back-pass, and
+-- within eight seconds we regain possession in their half with at least three
+-- players ahead of the ball."
+--
+-- Choices:
+--   * build-up: 2+ opponent passes, each starting in their
+--     defensive third on their left (stricter than the corpus paraphrase)
+--   * press: one or more of our pressure events, after the first build-up pass
+--     and before the back-pass (may overlap the build-up)
+--   * the opponent keeps possession from the first pass to the back-pass
+--   * other events may happen between the steps, within one period
+--   * clip: 2 s before the first pass to 5 s after the regain
+--   * back-pass: within 45 degrees of straight back, towards their goal line
+--   * regain: our recovery, interception or won tackle, in their half
+--   * 8 s: game clock, from the back-pass to the regain (the corpus paraphrase
+--     counts from the first pass)
+--   * players ahead of the ball: counted at the moment of the regain
+--   * one match per regain: if several fit, keep the one covering the most time
+--
+-- Needs from the language: zones with a viewpoint, repetition with a minimum
+-- count, pass direction, a regain macro, time difference, counting players at
+-- an instant.
+
+PATTERN left_press_trap ON match M:
+  b  : pass(team = OPP, location IN LeftBuildupThird@OPP){2,};
+  p  : pressure(team = US)+ AFTER b.first BEFORE bp;
+  bp : pass(team = OPP, angle_from_straight_back <= 45deg);
+  r  : regain(team = US)               -- recovery, interception or won tackle
+  WHERE r.location IN OppHalf@US
+    AND same_possession(b.first, bp)
+    AND gameclock(r) - gameclock(bp) <= 8s
+    AND count(players(US, r.t) WHERE x > ball.x) >= 3
+  RETURN clip(b.first.t - 2s, r.t + 5s);
