@@ -1,0 +1,31 @@
+-- P04 double switch (rough draft; syntax not final)
+--
+-- Source: "A double switch involves a deliberate sequence of passes across the
+-- pitch, designed to shift the opposition before the decisive switch is made.
+-- The principle is to switch play twice in build-up, for example from
+-- full-back to full-back in a back four. Each pass should be made with a
+-- maximum of two touches to keep the tempo high enough, with the initial switch
+-- drawing their defensive block across."
+--
+-- Choices:
+--   * switch: the ball gets from one side third to the opposite one, in one
+--     pass or several (side thirds from 1.9, checked at pass start and end)
+--   * limitation: sides are fixed on the pitch, not relative to how spread out
+--     the team is, so a switch within condensed play is missed
+--   * double: side to side and back again, in one possession
+--   * two touches: not recorded, so each pass is made within 2 s of receiving
+--   * build-up: every pass starts outside our attacking third
+--   * the defence being pulled across is not checked: it cannot be seen in
+--     events; tracking data could check it
+--   * no time limit beyond the 2 s per pass
+--
+-- Needs from the language: a run of passes with a condition on every one,
+-- time from receipt to pass, "opposite side of", same possession.
+
+PATTERN double_switch ON match M:
+  q : pass(team = US, NOT location IN AttThird@US){2,};
+  WHERE q.first.location IN side A
+    AND q reaches the side opposite A, then side A again   -- A is Left or Right
+    AND ALL x IN q: gameclock(x) - gameclock(receipt_before(x)) <= 2s
+    AND same_possession(q.first, q.last)
+  RETURN clip(q.first.t - 2s, q.last.t + 5s);
