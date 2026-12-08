@@ -175,7 +175,7 @@ An **event** is one recorded thing in the match data (a pass, a tackle, a shot).
 
 **One shared shape (D-018).** Every source's events are converted into the same shape, so `type = Pass` means the same on StatsBomb and IDSSE. Source-specific detail is kept as optional extra fields.
 
-**One list of types (D-019).** Pass, cross, shot, tackle or duel, recovery, foul, set piece, substitution, card, goal, pressure, carry, receipt, dribble, miscontrol. Each type has one definition. A source either records a type or derives it from tracking. If a source cannot supply a type, conditions on it are unknown, not false.
+**One list of types (D-019).** Pass, cross, shot, tackle or duel, recovery, foul, set piece, substitution, card, goal, pressure, carry, receipt, dribble, miscontrol, interception, block, dribbled past. The last three were added for P02. An interception that wins the ball also counts as a recovery (1.8). Each type has one definition. A source either records a type or derives it from tracking. If a source cannot supply a type, conditions on it are unknown, not false.
 
 **Stored fields (D-020):** `id`, `type`, `subtype`, `team` (`US` / `OPP`), `player`, time (`period`, `t`, `seq`, see 1.7), `location` (canonical, see 1.6), `outcome`, `end_location`, `recipient`, `restart` (open play, or corner, free kick, throw-in, goal kick, kick-off, penalty). Checked against corpus v0.3.0: end location (P03, P07, P12, P27), recipient (P12, P18, P31), restart (P02, P06, P13, P32).
 
@@ -573,7 +573,7 @@ Template:
 - **Status:** agreed Kieran; team not yet confirmed.
 
 ### D-019: One list of event types, each recorded or derived per source (1.4)
-- **Decision:** there is one vocabulary of event types with one definition each (pass, cross, shot, tackle or duel, recovery, foul, set piece, substitution, card, goal, pressure, carry, receipt, dribble, miscontrol). A source either records a type or derives it from tracking (D-007). If a source cannot supply a type at all, conditions on it are unknown, not false.
+- **Decision:** there is one vocabulary of event types with one definition each (pass, cross, shot, tackle or duel, recovery, foul, set piece, substitution, card, goal, pressure, carry, receipt, dribble, miscontrol, interception, block, dribbled past). A source either records a type or derives it from tracking (D-007). If a source cannot supply a type at all, conditions on it are unknown, not false.
 - **Why:** the language must not change with the source.
 - **Open:** a derived pressure will not exactly match StatsBomb's recorded one. Needs a definition from positions, and a check of how closely it reproduces StatsBomb's.
 - **Rejected:** a "core" list plus a "StatsBomb-only" list (the language itself would change by source).
