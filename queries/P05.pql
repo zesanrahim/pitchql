@@ -1,0 +1,39 @@
+-- P05 low block (rough draft; syntax not final)
+--
+-- Source: "A team defending in a low block positions their defensive line very
+-- close to their own goal - often inside their own penalty area - with little
+-- space left between their defensive and midfield units. Their most attacking
+-- players will only engage with an opponent who has the ball inside their own
+-- half."
+--
+-- Choices (the goalkeeper is never counted as a player):
+--   * only while the opponent has possession
+--   * very close: our deepest player is within 20 m of our goal line
+--   * a line: our 3 deepest players are within 5 m of each other, goal to goal
+--   * little space: at least 7 players are within 15 m of the deepest, goal to
+--     goal (defence and midfield measured as one block)
+--   * most attacking players: our players outside that block
+--   * engage: within 5 m of the opponent with the ball and closing at 2 m/s or
+--     more; none of them does this while the ball is in the opponent's half
+--   * must hold for at least 3 s
+--   * not within 10 s after a corner, free kick or penalty against us
+--
+-- Limitations: the numbers are ours, not from the source. Playing positions
+-- are not used, so defenders and midfielders are not told apart.
+--
+-- Needs from the language: conditions that hold over an interval with a minimum
+-- length, ordering players by x, counting, "none of" over a set and over time,
+-- closing speed, who has the ball in a tracking frame, time since a restart.
+
+PATTERN low_block ON match M:
+  i : interval(at_least 3s) WHERE THROUGHOUT i:
+        possession.team = OPP
+    AND deepest(US).x <= -32.5m                          -- 20 m from goal line
+    AND deepest(US, 3).x_spread <= 5m
+    AND count(players(US) WHERE x <= deepest(US).x + 15m) >= 7
+    AND NOT (ball.x > 0 AND EXISTS f IN players(US) WHERE
+               f.x > deepest(US).x + 15m
+           AND distance(f, carrier) <= 5m
+           AND closing_speed(f, carrier) >= 2 m/s)
+    AND NOT within 10s after restart(team = OPP, type IN {Corner, FreeKick, Penalty})
+  RETURN i;
