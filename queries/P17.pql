@@ -1,0 +1,29 @@
+-- P17 underloaded press (rough draft; syntax not final)
+--
+-- Source: "A single forward sprinting towards a centre-back can apply some
+-- pressure, but is likely to be an underloaded press, meaning that the
+-- opposition have a numerical advantage that should help them to beat the
+-- lone presser."
+--
+-- Choices:
+--   * one pressure event by us, in their defensive third (stands in for
+--     "forward towards a centre-back"; positions are not labels, D-014)
+--   * lone presser: no other player of ours makes a pressure within 2 s
+--     either side of it
+--   * near: within 10 m of the presser's location
+--   * underloaded: more of their players near than ours (the presser counts)
+--   * counted in the 360 frame of the pressure; unseen players make each count
+--     a range, so the comparison can be unknown (1.5, D-027)
+--   * keepers count (a keeper can be the spare man)
+--
+-- Needs from the language: zones with a viewpoint, negation over a time window
+-- around an event (before and after), distance from a point, comparing two
+-- counts that are both ranges.
+
+PATTERN underloaded_press ON match M:
+  p : pressure(team = US, location IN AttThird@US)
+  WHERE NOT EXISTS q : pressure(team = US, player != p.player)
+          WITH abs(gameclock(q) - gameclock(p)) <= 2s
+    AND count(players(OPP, p.t) WHERE dist(loc, p.location) <= 10m)
+      > count(players(US,  p.t) WHERE dist(loc, p.location) <= 10m)
+  RETURN clip(p.t - 3s, p.t + 3s);

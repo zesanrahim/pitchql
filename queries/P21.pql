@@ -1,0 +1,35 @@
+-- P21 dropping into a block when leading late (rough draft; syntax not final)
+--
+-- Source: "if the team are winning with only a few minutes left, they may
+-- retreat into a mid- or low block to protect their lead"
+--
+-- Choices:
+--   * late: second half, game clock 35:00 or later (last 10 scheduled minutes;
+--     stoppage time counts). The scheduled end is used, not the real end,
+--     because the real end is not known during a live run
+--   * leading: score(US) > score(OPP) for the whole match of the pattern (D-006)
+--   * line height: mean x of our four deepest outfield players (our goal at
+--     x = -52.5); measured only while they have the ball
+--   * higher position: line at x >= -17.5 (our defensive third's edge) for
+--     at least 30 s; mid or low block: line at x <= -27.5 for at least 30 s
+--   * the low stretch starts within 3 minutes of the end of the high stretch
+--   * frames where we have the ball are skipped, not counted as breaks (gaps of
+--     up to 15 s are bridged)
+--   * runs on IDSSE (events give the score and possession, tracking the line)
+--   * not covered: the page's first-half variant (no score condition)
+--
+-- Needs from the language: interval-valued state with a minimum length and gap
+-- bridging, "while" conditions on state, ordering two intervals with a gap
+-- limit, the score at an instant, game-clock conditions.
+
+DEFINE line_height(R, t) AS mean(x OF lowest(4, x OF players(R, t) WHERE NOT keeper));
+
+PATTERN drop_when_leading_late ON match M:
+  h : STATE line_height(US) >= -17.5m WHILE has_ball(OPP)
+        FOR >= 30s BRIDGE <= 15s;
+  l : STATE line_height(US) <= -27.5m WHILE has_ball(OPP)
+        FOR >= 30s BRIDGE <= 15s
+  WHERE h.period = 2 AND h.start >= 35min
+    AND l.start - h.end <= 3min
+    AND score(US) > score(OPP) THROUGHOUT [h.start, l.end]
+  RETURN clip(h.start, l.end);

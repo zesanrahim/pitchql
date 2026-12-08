@@ -1,0 +1,24 @@
+-- P19 through ball (rough draft; syntax not final)
+--
+-- Source: StatsBomb pass technique "Through Ball": "Pass cuts last line of
+-- defence".
+--
+-- Choices:
+--   * last line of defence: the deepest of their outfield players (largest x
+--     in our view), keeper excluded, in the 360 frame of the pass
+--   * "cuts": the pass starts short of that line and ends beyond it
+--   * the pass need not be completed (the spec does not say)
+--   * unseen defenders make the line a range (D-027), so a pass can be unknown
+--   * the line is taken at the pass, not at the arrival (360 has one frame)
+--   * scored against pass.technique = Through Ball; the query must not read it
+--
+-- Needs from the language: order measures over a player set (max x), filtering
+-- out the keeper, the end location of a pass, comparing a point with a range.
+
+DEFINE last_line(R, t) AS max(x OF players(R, t) WHERE NOT keeper);
+
+PATTERN through_ball ON match M:
+  p : pass(team = US)
+  WHERE p.location.x     < last_line(OPP, p.t)
+    AND p.end_location.x > last_line(OPP, p.t)
+  RETURN clip(p.t - 3s, p.t + 3s);
