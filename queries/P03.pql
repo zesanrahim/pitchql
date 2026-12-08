@@ -11,7 +11,7 @@
 --   * direct: metres gained towards their goal line / total metres the ball
 --     travelled (passes, carries, shots), at least 75%
 --   * measured over the whole possession, from the turnover to its end
---   * 18 yards = 16.5 m
+--   * "18 yards" is 18 units of StatsBomb's 120-long grid: 15.75 m (as in P07)
 --   * no time limit
 --
 -- Needs from the language: a turnover definition, a possession as a value,
@@ -22,5 +22,5 @@ PATTERN counterattack ON match M:
   s : possession(t)
   WHERE NOT t.location IN AttThird@US
     AND forward_gain(s) / ball_travel(s) >= 0.75
-    AND forward_gain(s) >= 16.5m
+    AND forward_gain(s) >= 15.75m
   RETURN s;

@@ -1,0 +1,20 @@
+-- P07 switch of play (rough draft; syntax not final)
+--
+-- Source: "A switch is any pass that travels more than 40 yards of the width of
+-- the pitch."
+--
+-- Choices:
+--   * "40 yards" is 40 units of StatsBomb's 80-wide grid, which is half the
+--     width: 34 m in our coordinates. Checked on match 3795506: this rule
+--     returns exactly the 28 passes labelled as switches. A real 40 yards
+--     (36.6 m) returns only 21 of them.
+--   * any pass counts, completed or not
+--   * distance is side to side only, from the pass start to its end
+--
+-- Needs from the language: end location, a difference in one coordinate,
+-- absolute value, distance units.
+
+PATTERN switch_of_play ON match M:
+  p : pass(team = US)
+  WHERE abs(p.end_location.y - p.location.y) > 34m
+  RETURN p;
