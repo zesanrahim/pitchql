@@ -447,6 +447,85 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 
 ## 2. Type system
 
+**[PROPOSED by Kieran, to be approved]** Says what kinds of values exist and what each operation accepts. A query that breaks a rule here is rejected before it runs. Spellings are not final: section 3 fixes how they are written.
+
+### 2.1 Types
+
+| group | types |
+|---|---|
+| things | `Event`, `Player`, `PlayerSet` (1.11), `Possession` (1.8) |
+| place | `Location`, `Zone` (1.9) |
+| time | `Instant`, `Interval` (1.10) |
+| measures | `Number`, `Distance`, `Duration`, `Speed`, `Angle` |
+| other | `Truth`, `Role` (`US`, `OPP`), `EventType`, `RestartType` |
+| collections | `List<T>`, e.g. the events matched by a repeated step |
+
+### 2.2 Units (D-035)
+
+- A literal carries its unit: `15m`, `8s`, `2 m/s`, `45deg`, `0.75`.
+- `+`, `-` and comparisons need the same type on both sides.
+- `Distance / Duration` is a `Speed`. `Speed * Duration` is a `Distance`. A measure divided by the same measure is a `Number`. A measure times or divided by a `Number` keeps its type.
+- `Instant - Instant` is a `Duration`, and needs both in the same period. `Instant + Duration` and `Instant - Duration` are `Instant`s.
+
+### 2.3 Truth, none and unknown
+
+- A condition has type `Truth`: true, false or unknown. `AND`, `OR` and `NOT` are three-valued (D-027).
+- A field that does not apply is **none**: a condition on it is false. A field the source should have but does not is **unknown**: a condition on it is unknown (D-022).
+- A count over a `PlayerSet` with unseen players is a range of `Number`s. A comparison with a range is true if it holds for every value in it, false if for none, unknown otherwise (D-027).
+
+### 2.4 Repeated steps are lists (D-036)
+
+A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds a `List<Event>` in event order.
+- A field cannot be read from a list: `b.location` is rejected.
+- Write which one is meant: `b.first`, `b.last`, `ALL x IN b: ...`, `ANY x IN b: ...`, `count(b)`.
+- On an empty list, `first` and `last` are none, `ALL` is true and `ANY` is false.
+
+### 2.5 Operations
+
+| operation | takes | gives |
+|---|---|---|
+| `e.location`, `e.end_location` | `Event` | `Location` |
+| `e.t` | `Event` | `Instant` |
+| `e.team` / `e.type` / `e.restart` | `Event` | `Role` / `EventType` / `RestartType` |
+| `e.player`, `e.recipient` | `Event` | `Player` |
+| `loc.x`, `loc.y` | `Location` | `Distance` (from the centre spot) |
+| `loc IN z` | `Location`, `Zone` | `Truth` |
+| `distance(a, b)` | two `Location`s | `Distance` |
+| `angle_from_straight_back(e)` | `Event` with an end location | `Angle` |
+| `closing_speed(p, q)` | two `Player`s, at a frame | `Speed` |
+| `players(R, t)` | `Role`, `Instant` | `PlayerSet` |
+| `S WHERE condition` | `PlayerSet` | `PlayerSet` |
+| `count(S)`, `count(L)` | `PlayerSet` or `List` | `Number` |
+| `max`, `min`, `mean` of a measure | `PlayerSet` or `List` | that measure |
+| `possession(e)` | `Event` | `Possession` |
+| `same_possession(a, b)` | two `Event`s | `Truth` |
+| `forward_gain(s)`, `ball_travel(s)` | `Possession` | `Distance` |
+| `abs(m)` | any measure | same type |
+| `carrier(t)` | `Instant` with a tracking frame | `Player`, or none |
+| `opposite(z)` | a side zone (`Left`, `Right`) | the other side `Zone` |
+
+`turnover` and `regain` are named event tests, defined in section 3.
+
+**The player with the ball (D-038).** `carrier(t)` is the nearest player of the team in possession (1.8), if within 2 m of the ball. Otherwise it is none (for example while a pass is travelling).
+
+**Side variables (D-039).** `FOR s IN {Left, Right}` runs the pattern once for each value; `s` is a `Zone` and `opposite(s)` is the other one.
+
+### 2.6 Helpers and states (D-037)
+
+- `DEFINE name(args) AS expression` names an expression. Its type is the expression's type. A definition cannot use itself, directly or through another.
+- A condition evaluated frame by frame over time gives a `List<Interval>`, definite and possible (1.10).
+
+### 2.7 Rejected, with the reason
+
+| query text | why |
+|---|---|
+| `r.location <= 8s` | a `Location` is not a `Duration` |
+| `distance(a, b) <= 8s` | a `Distance` is not a `Duration` |
+| `b.location IN OppHalf` where `b` is repeated | `b` is a list |
+| `r.t - b.t <= 8` | `8` has no unit |
+
+**Still open in 2:** the full list of interval operations (1.10).
+
 ## 3. Abstract syntax
 
 ## 4. Semantics
@@ -671,4 +750,34 @@ Template:
 - **Why / forced by:** P01. Pressing often starts while the opponent is still building up.
 - **Rejected:** steps must be adjacent; steps must be strictly one after another.
 - **Open:** how overlap is written (section 3).
+- **Status:** proposed by Kieran, to be approved.
+
+### D-035: Measures carry units (2.2)
+- **Decision:** `Distance`, `Duration`, `Speed` and `Angle` are separate types from `Number`.
+- **Why / forced by:** queries write `8s`, `15m`, `45deg` (P01, P08); mixing them is a mistake that should be caught.
+- **Rejected:** plain numbers everywhere (mistakes run silently).
+- **Status:** proposed by Kieran, to be approved.
+
+### D-036: A repeated step binds a list (2.4)
+- **Decision:** the author must say which element is meant (`first`, `last`, `ALL`, `ANY`).
+- **Why / forced by:** P01 (`b{2,}`).
+- **Rejected:** `b.location` as shorthand (unclear whether it means all, any or the first).
+- **Status:** proposed by Kieran, to be approved.
+
+### D-037: Authors can define named expressions (2.6)
+- **Decision:** `DEFINE` names an expression; no self-reference.
+- **Why / forced by:** P19, P21, P22, P24 reuse calculations.
+- **Rejected:** writing every expression in full.
+- **Status:** proposed by Kieran, to be approved.
+
+### D-038: The player with the ball in a tracking frame (2.5)
+- **Decision:** the nearest player of the team in possession, if within 2 m of the ball; otherwise none.
+- **Why / forced by:** P05 ("engage with an opponent who has the ball").
+- **Rejected:** nearest player of either team (a close defender could count, and it could disagree with possession).
+- **Status:** proposed by Kieran, to be approved. The 2 m is our number.
+
+### D-039: A side variable runs a pattern for each side (2.5)
+- **Decision:** `FOR s IN {Left, Right}` with `opposite(s)`.
+- **Why / forced by:** P04 (side to side and back, starting on either side).
+- **Rejected:** writing the pattern twice with `OR`.
 - **Status:** proposed by Kieran, to be approved.

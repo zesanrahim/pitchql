@@ -22,10 +22,10 @@
 -- Needs from the language: a run of passes with a condition on every one,
 -- time from receipt to pass, "opposite side of", same possession.
 
-PATTERN double_switch ON match M:
+PATTERN double_switch ON match M FOR s IN {Left, Right}:
   q : pass(team = US, NOT location IN AttThird@US){2,};
-  WHERE q.first.location IN side A
-    AND q reaches the side opposite A, then side A again   -- A is Left or Right
+  WHERE q.first.location IN s
+    AND q reaches opposite(s), then s again
     AND ALL x IN q: gameclock(x) - gameclock(receipt_before(x)) <= 2s
     AND same_possession(q.first, q.last)
   RETURN clip(q.first.t - 2s, q.last.t + 5s);

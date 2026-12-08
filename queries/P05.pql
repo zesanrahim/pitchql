@@ -33,7 +33,7 @@ PATTERN low_block ON match M:
     AND count(players(US) WHERE x <= deepest(US).x + 15m) >= 7
     AND NOT (ball.x > 0 AND EXISTS f IN players(US) WHERE
                f.x > deepest(US).x + 15m
-           AND distance(f, carrier) <= 5m
-           AND closing_speed(f, carrier) >= 2 m/s)
+           AND distance(f, carrier(t)) <= 5m
+           AND closing_speed(f, carrier(t)) >= 2 m/s)
     AND NOT within 10s after restart(team = OPP, type IN {Corner, FreeKick, Penalty})
   RETURN i;
