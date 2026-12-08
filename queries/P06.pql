@@ -1,0 +1,24 @@
+-- P06 possession from a corner (rough draft; syntax not final)
+--
+-- Source: "The event was part of the passage of play following a corner."
+--
+-- Choices:
+--   * starts at our corner kick
+--   * returns every event after it, by either team, until the passage ends
+--   * ends when the opponent takes possession (1.8) or play restarts (throw-in,
+--     free kick, goal kick, kick-off, penalty or a new corner), or at the end of
+--     the period
+--   * chosen to match StatsBomb's "From Corner" label, which appears to cover
+--     the whole possession (inferred from one match; the spec does not say)
+--
+-- Variant: also ending when the ball leaves our attacking third gives a
+-- stricter "attack from a corner".
+--
+-- Needs from the language: restart type, "until" the first of several things,
+-- returning every event in a span.
+
+PATTERN possession_from_corner ON match M:
+  c : event(team = US, restart = Corner);
+  e : event()* AFTER c
+        UNTIL turnover(from = US) OR event(restart != open_play)
+  RETURN c, e;
