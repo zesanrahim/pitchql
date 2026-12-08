@@ -1,0 +1,31 @@
+-- P22 horizontal compactness (rough draft; syntax not final)
+--
+-- Source: "Narrow the pitch horizontally. This is done by bringing the wide
+-- players further infield so that the team are more compact."
+--
+-- Choices:
+--   * width: side-to-side spread (max y - min y) of our outfield players
+--   * "narrow": width goes from 50 m or more to at most 40 m (the page's
+--     "roughly the width of the penalty area", 40.3 m) within 10 s, and stays
+--     at most 40 m for at least 3 s
+--   * "bringing the wide players infield": both the leftmost and the rightmost
+--     of our players are closer to the centre at the end (both flanks move in,
+--     not one side shifting)
+--   * only while they have the ball (a defending shape)
+--   * the outermost players are taken at each instant, not followed by id, so
+--     it also runs on frames without ids
+--
+-- Needs from the language: aggregate measures over a player set at an instant
+-- (max, min of y), interval state with a minimum length, two intervals
+-- ordered with a gap limit, comparing a measure at two instants.
+
+DEFINE width(R, t) AS max(y OF players(R, t) WHERE NOT keeper)
+                    - min(y OF players(R, t) WHERE NOT keeper);
+
+PATTERN horizontal_compactness ON match M:
+  w : STATE width(US) >= 50m WHILE has_ball(OPP);
+  n : STATE width(US) <= 40m WHILE has_ball(OPP) FOR >= 3s
+  WHERE n.start - w.end <= 10s
+    AND max(y OF players(US, n.start) WHERE NOT keeper) < max(y OF players(US, w.end) WHERE NOT keeper)
+    AND min(y OF players(US, n.start) WHERE NOT keeper) > min(y OF players(US, w.end) WHERE NOT keeper)
+  RETURN clip(w.end - 3s, n.end + 2s);

@@ -1,0 +1,31 @@
+-- P23 collective counter-press (rough draft; syntax not final)
+--
+-- Source: "The approach centres on attempting to win the ball back in a more
+-- structured manner through a system that features a number of, if not all,
+-- outfield players."
+--
+-- Choices:
+--   * turnover: they start a possession straight after ours, in open play
+--     (their first controlling event is not a restart; 1.8, D-021)
+--   * counter-press: our pressure events within 5 s of the turnover (same
+--     window as StatsBomb's counterpress flag, P02), while they still have the
+--     ball
+--   * "a number of": at least 3 different outfield players of ours (the page's
+--     summary says "three, four or potentially more")
+--   * repeated presses by one player count once
+--   * one match per turnover, with all the presses in the window (D-033 picks
+--     per ending event; here the anchor is the turnover)
+--   * events only; no 360 positions needed
+--
+-- Needs from the language: a turnover macro, repetition with collection
+-- (p+ as a list), counting distinct players in a repetition, keeper(p, t),
+-- a window from an anchor, scoping by possession.
+
+PATTERN collective_counterpress ON match M:
+  l : turnover(to = OPP, restart = open_play);
+  p : pressure(team = US)+
+  WHERE gameclock(p.last) - gameclock(l) <= 5s
+    AND same_possession(l, p.last)
+    AND count(DISTINCT p.player WHERE NOT keeper(p.player, p.t)) >= 3
+  ONE MATCH PER l, LONGEST
+  RETURN clip(l.t - 2s, p.last.t + 3s);
