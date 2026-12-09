@@ -775,7 +775,7 @@ Template:
 
 ### D-035: Measures carry units (2.2)
 - **Decision:** `Distance`, `Duration`, `Speed` and `Angle` are separate types from `Number`.
-- **Why / forced by:** queries write `8s`, `15m`, `45deg` (P01, P08); mixing them is a mistake that should be caught.
+- **Why / forced by:** queries write `8s` (P01), `5s` (P02) and `18 yards` (P03); mixing them is a mistake that should be caught.
 - **Rejected:** plain numbers everywhere (mistakes run silently).
 - **Status:** proposed by Kieran, to be approved. Approved by Kevin.
 
