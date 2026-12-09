@@ -1,0 +1,25 @@
+-- P10 build-up attack (rough draft; syntax not final)
+--
+-- Source: "The number of open-play sequences that contain 10+ passes and
+-- either end in a shot or have at least one touch in the opposition's box."
+-- (Opta Analyst)
+--
+-- Choices:
+--   * "sequence" = one of our possessions as defined in 1.8 (it is not Opta's
+--     own definition: a dead-ball stop does not end it here)
+--   * open play: the possession did not start from a set piece
+--   * 10+ passes by us inside that possession; they need not be consecutive
+--   * "touch" = any pass, cross, shot, carry, receipt or dribble by us
+--   * "end in a shot": the last event of the possession is our shot
+--   * opposition's box: Box@US (placeholder numbers, 1.9)
+--   * one match per possession; the clip is the whole possession
+--
+-- Needs from the language: possession as a variable, repetition count inside
+-- a scope, either-or end condition, a touch macro.
+
+PATTERN build_up_attack ON match M:
+  q : possession(team = US, start_restart = open_play)
+  WHERE count(pass(team = US) IN q) >= 10
+    AND ( last(q).type = Shot
+          OR EXISTS t IN touches(US) IN q WHERE t.location IN Box@US )
+  RETURN interval(q);

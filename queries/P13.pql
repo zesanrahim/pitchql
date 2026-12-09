@@ -1,0 +1,27 @@
+-- P13 set-piece attempt (rough draft; syntax not final)
+--
+-- Source: "Set-piece goals/attempts are those where the ball starts from a
+-- dead-ball situation such as a corner, a free-kick, a penalty or a throw-in
+-- and results in a shot before the phase of play has broken down into open
+-- play."  (Opta Analyst)
+--
+-- Choices:
+--   * restart: our corner, free kick, penalty or throw-in
+--   * attempt: our shot at or after the restart (a penalty is its own shot)
+--   * "broken down into open play" has to be made explicit. Here it means:
+--       - more than 10 s of game clock between restart and shot, or
+--       - the opponent holds the ball for 3 s or more in between
+--     A short opponent touch (a clearance) does not break it, so a cleared
+--     corner put straight back in still counts, as Opta says
+--   * both numbers (10 s, 3 s) are placeholders
+--
+-- Needs from the language: restart field, negation over an interval of
+-- events (no opposing possession of 3 s in between), time difference.
+
+PATTERN set_piece_attempt ON match M:
+  r : event(team = US, restart IN {corner, free_kick, penalty, throw_in});
+  s : shot(team = US, AFTER_OR_SAME r)
+  WHERE gameclock(s) - gameclock(r) <= 10s
+    AND NOT EXISTS q : possession(team = OPP, duration >= 3s)
+            WHERE q OVERLAPS (r.t, s.t)
+  RETURN clip(r.t, s.t + 2s);

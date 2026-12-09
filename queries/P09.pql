@@ -1,0 +1,42 @@
+-- P09 2-2 box rest-defence (rough draft; syntax not final)
+--
+-- Source: "The 2-2 shape consists of four players forming the restdefence in a
+-- 2-2 stagger."  (Spielverlagerung, 2021-07-05)
+--
+-- Choices:
+--   * checked at the 360 frame of each event by us while we have the ball
+--     (rest-defence only exists in our possession)
+--   * the four players are our four deepest outfield players (keeper dropped)
+--     that are behind the ball (x < ball.x). If fewer than four are behind the
+--     ball there is no shape. This ties "four players" to something countable
+--     and keeps the shape apart from the 1-2-1 variant
+--   * "line of two": two players whose x differ by at most 4 m
+--   * "stagger": the two lines are 5 to 15 m apart in x (x only; a lateral
+--     stagger is not covered)
+--   * 360 frames have no player ids, so the test is over positions only
+--   * unseen players: if a deep player may be outside the visible area, the
+--     shape is unknown, not false (rule 1.5)
+--   * repeats: a frame only matches if the previous controlling event by us
+--     did not already match, so one steady shape gives one match, not one per
+--     event. A 360 frame is one instant, so duration cannot be required
+--   * tolerances are placeholders; review on hand-checked frames
+--
+-- Needs from the language: ordering a player set and taking the n deepest,
+-- dropping the keeper, filtering behind the ball, true/false/unknown over a
+-- frame, "previous event of the same kind".
+
+DEFINE behind_ball(e) = outfield(players(US, e.t)) WHERE x < ball.x;
+DEFINE back_line(e)   = deepest(behind_ball(e), 2);               -- 2 lowest x
+DEFINE front_line(e)  = next_deepest(behind_ball(e), 2);          -- the next 2
+
+DEFINE box_2_2_at(e) =
+      count(behind_ball(e)) >= 4
+  AND abs(back_line(e).1.x  - back_line(e).2.x)  <= 4m
+  AND abs(front_line(e).1.x - front_line(e).2.x) <= 4m
+  AND mean(front_line(e).x) - mean(back_line(e).x) BETWEEN 5m AND 15m;
+
+PATTERN box_2_2 ON match M:
+  e : event(team = US, type IN ControllingEvents)
+  WHERE box_2_2_at(e)
+    AND NOT box_2_2_at(prev(e, team = US, type IN ControllingEvents))
+  RETURN instant(e.t);

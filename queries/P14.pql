@@ -1,0 +1,26 @@
+-- P14 run in behind (rough draft; syntax not final)
+--
+-- Source: "Run in Behind: a run into space behind the opponent's last
+-- defensive line"  (SkillCorner)
+--
+-- Needs tracking (IDSSE has player ids, so one player can be followed).
+--
+-- Choices (SkillCorner gives no numbers, so these are placeholders):
+--   * run and last defensive line: defined in lib/runs.pql, shared with P15
+--   * the runner has not crossed the line when the run starts, and is beyond
+--     it at some frame of the run
+--   * the runner is not the ball holder, and we hold the ball, throughout
+--   * one match per maximal run
+--
+-- Needs from the language: maximal interval of a condition, minimum duration,
+-- gap bridging, frame-wise line, holder.
+
+INCLUDE lib/runs.pql;   -- last_line(t), forward_run(p)
+
+PATTERN run_in_behind ON match M:
+  p : player(team = US);
+  r : forward_run(p)
+  WHERE THROUGHOUT r: holder(t).team = US AND holder(t) != p
+    AND p.x(start(r)) <= last_line(start(r))
+    AND EXISTS t IN r: p.x(t) > last_line(t)
+  RETURN r;

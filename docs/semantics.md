@@ -177,7 +177,7 @@ An **event** is one recorded thing in the match data (a pass, a tackle, a shot).
 
 **One list of types (D-019).** Pass, cross, shot, tackle or duel, recovery, foul, set piece, substitution, card, goal, pressure, carry, receipt, dribble, miscontrol. Each type has one definition. A source either records a type or derives it from tracking. If a source cannot supply a type, conditions on it are unknown, not false.
 
-**Stored fields (D-020):** `id`, `type`, `subtype`, `team` (`US` / `OPP`), `player`, time (`period`, `t`, `seq`, see 1.7), `location` (canonical, see 1.6), `outcome`, `end_location`, `recipient`, `restart` (open play, or corner, free kick, throw-in, goal kick, kick-off, penalty). Checked against corpus v0.3.0: end location (P03, P07, P12, P27), recipient (P12, P18, P31), restart (P02, P06, P13, P32).
+**Stored fields (D-020):** `id`, `type`, `subtype`, `team` (`US` / `OPP`), `player`, time (`period`, `t`, `seq`, see 1.7), `location` (canonical, see 1.6), `outcome`, `end_location`, `recipient`, `restart` (open play, or corner, free kick, throw-in, goal kick, kick-off, penalty). Checked against corpus v0.3.0: end location (P03, P07, P12, P27), recipient (P18, P31; P12 reads the target from `end_location`, because StatsBomb omits the recipient on 25 of 178 incomplete passes in match 3795506), restart (P02, P06, P13, P32).
 
 **Derived, not stored (D-021):** turnover, touch count and under-pressure are named definitions written in section 3; what each means is decided there.
 

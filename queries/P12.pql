@@ -1,0 +1,34 @@
+-- P12 cross (rough draft; syntax not final)
+--
+-- Source: "A ball played from a wide position that targets a teammate(s) in a
+-- central area in close proximity to the goal. The delivery must have an
+-- element of lateral movement from a wider position to a more central area in
+-- front of goal."  (Opta Analyst)
+--
+-- Choices:
+--   * built from a plain pass plus geometry, NOT from StatsBomb's cross flag,
+--     so the result can be compared with that flag
+--   * wide: |y| >= 20.16 m (outside the penalty-box width)
+--   * the pass starts in the opponent's half (x >= 0). Opta gives no limit;
+--     this is our choice, so a long diagonal from our own half does not count.
+--     Review: the final third (x >= 17.5) may fit better
+--   * central area close to goal: Box@US AND Centre@US
+--   * lateral movement: |end y| is at least 5 m less than |start y|
+--   * "targets a teammate": read from end_location only, not from a recipient.
+--     Checked on StatsBomb match 3795506: 14% of incomplete passes (25 of 178)
+--     have no recipient, so a recipient test would drop real crosses. Every
+--     pass has an end_location. A pass need not be completed
+--   * corners are excluded (restart != corner); free kicks and throw-ins stay
+--   * numbers are placeholders; Opta gives none
+--
+-- Needs from the language: end_location on events, a rectangle zone, absolute
+-- value on coordinates.
+
+INCLUDE lib/zones.pql;   -- Wide
+
+PATTERN cross ON match M:
+  c : pass(team = US, restart != corner)
+  WHERE c.location IN (Wide AND OppHalf@US)
+    AND c.end_location IN (Box@US AND Centre@US)
+    AND abs(c.location.y) - abs(c.end_location.y) >= 5m
+  RETURN instant(c.t);

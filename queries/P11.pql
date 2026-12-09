@@ -1,0 +1,27 @@
+-- P11 pressed sequence (rough draft; syntax not final)
+--
+-- Source: "The number of open-play sequences starting in their defensive third
+-- where the opposition has three or fewer passes, and the sequence ends in
+-- their own half."  (Opta Analyst)
+--
+-- Choices (the wording mixes "their" and "own"):
+--   * US is the pressing team. The sequence is the OPPONENT's possession
+--     (the pressed team)
+--   * "their defensive third" = the pressed team's own defensive third:
+--     DefThird@OPP. This differs from the corpus paraphrase, which says the
+--     pressing team's third; the pressed-team reading is the one that makes
+--     the sequence a sequence that is kept pinned back. Team to confirm
+--   * starts: the location of the first event of the possession
+--   * ends: the location of the last event, in OwnHalf@OPP
+--   * at most 3 passes by OPP inside the possession (upper bound)
+--   * open play: the possession did not start from a set piece
+--
+-- Needs from the language: possession as a variable, upper bound on a count,
+-- zones seen from the other team's side.
+
+PATTERN pressed_sequence ON match M:
+  q : possession(team = OPP, start_restart = open_play)
+  WHERE first(q).location IN DefThird@OPP
+    AND count(pass(team = OPP) IN q) <= 3
+    AND last(q).location  IN OwnHalf@OPP
+  RETURN interval(q);

@@ -1,0 +1,6 @@
+-- Shared zones (rough draft; syntax not final). Canonical metres, US view (1.9).
+--
+-- Wide: outside the penalty-box width. Placeholder number, review on
+-- hand-checked cases. Used by P12 and P16.
+
+ZONE Wide = rect(x = -52.5..52.5, |y| >= 20.16m);

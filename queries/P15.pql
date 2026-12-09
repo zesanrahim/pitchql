@@ -1,0 +1,30 @@
+-- P15 run ahead of the ball (rough draft; syntax not final)
+--
+-- Source: "Run Ahead of the Ball: a run originating ahead of the player in
+-- possession, running towards the opponent's goal but not going beyond the
+-- last defensive line"  (SkillCorner)
+--
+-- Needs tracking. Written against P14 so the two never overlap.
+--
+-- Choices:
+--   * same run test and same last line as P14, from lib/runs.pql (on purpose)
+--   * "originating ahead of the player in possession": at the start of the run
+--     the runner's x is greater than the holder's x. Checked once, at the start
+--   * the holder can change during the run: we only require that our team
+--     holds the ball throughout, and the runner is never the holder
+--   * "not going beyond the last line": THROUGHOUT the run, runner x <= line
+--   * P14 needs some frame beyond the line, P15 needs none, so a run is in at
+--     most one of them. A run that starts already beyond the line is in neither
+--
+-- Needs from the language: THROUGHOUT (negation over an interval), same macros
+-- as P14.
+
+INCLUDE lib/runs.pql;   -- last_line(t), forward_run(p)
+
+PATTERN run_ahead_of_ball ON match M:
+  p : player(team = US);
+  r : forward_run(p)
+  WHERE THROUGHOUT r: holder(t).team = US AND holder(t) != p
+    AND p.x(start(r)) > holder(start(r)).x
+    AND THROUGHOUT r: p.x(t) <= last_line(t)
+  RETURN r;
