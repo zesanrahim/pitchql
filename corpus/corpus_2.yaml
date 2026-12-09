@@ -281,9 +281,9 @@ patterns:  # 32 patterns
       where the opposition has three or fewer passes, and the sequence ends in
       their own half.
     paraphrase: >-
-      An open-play sequence that starts in the pressing team's defensive
-      third, has at most 3 passes by the opponent, and ends in the opponent's
-      own half.
+      An open-play possession by the opponent, the team we are pressing. It
+      starts in the opponent's own defensive third, has at most 3 passes by
+      the opponent, and ends in the opponent's own half.
     concept: "pressed sequence"
     constructs: [event_predicate, spatial_predicate, repetition, sequence, possession_scope]
     data_model: "events"
@@ -292,10 +292,15 @@ patterns:  # 32 patterns
     notes: >-
       Upper bound on a repeated event (at most 3 passes) combined with start
       and end locations. The wording mixes 'their' and 'own' across the two
-      teams, so who 'their' refers to must be settled by the author. Opta
-      defines a sequence as 'passages of play that belong to one team and are
-      ended by a defensive action, a stoppage in play or a shot', which we
-      must also define.
+      teams. Read here as: the sequence belongs to the pressed team (the
+      opponent), 'their defensive third' is that team's own defensive third,
+      and 'their own half' is the same team's half. The earlier paraphrase
+      placed the start in the pressing team's defensive third; that reading
+      was dropped because it would have the opponent's sequence start deep
+      in our end and then end in their own half. Pending team confirmation
+      (see queries/P11.pql). Opta defines a sequence as 'passages of play
+      that belong to one team and are ended by a defensive action, a
+      stoppage in play or a shot', which we must also define.
 
   - id: "P12"
     legacy_id: "P14"
