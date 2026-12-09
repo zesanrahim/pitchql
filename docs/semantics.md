@@ -30,6 +30,7 @@ Match = {
   events    : [Event]                   -- see 1.4; totally ordered (section 4)
   frames360 : Event -> Frame?           -- StatsBomb 360 only; at most one per event
   tracking  : [Frame]?                  -- IDSSE or Metrica; 25 Hz
+  pitch     : { L : Distance, W : Distance }   -- length and width in metres, see 1.6
   meta      : { date?, competition?, season?, stadium?, ... }   -- not queryable
 }
 
@@ -46,6 +47,7 @@ Where each field comes from:
 | `events` | events file, ordered by `index` | events file, sorted by time then `EventId` (1.7), `Delete` events applied | Metrica event file, if present (to verify once `data/` is restored) |
 | `frames360` | 360 file, joined on `event_uuid` = event `id`; empty if the match has no 360 data | none | none |
 | `tracking` | none | positions file, joined on frame number `N` | tracking files (home and away), joined on frame number |
+| `pitch` | not given: assume 105 x 68 | match info `PitchX`, `PitchY` | not given: assume 105 x 68 (sample README) |
 | `meta` | `match_date`, `competition`, `season`, `stadium`, ... | `MatchDay`, `Season`, `Host`, `PlannedKickoffTime`, pitch size (`PitchX`, `PitchY`) | none (anonymised) |
 
 **One query, one match (decided).** A query is evaluated on one match at a time. Running it on a set of matches returns the union of the per-match results, each tagged with its match id. No pattern variable can bind to things from two different matches.
@@ -274,13 +276,13 @@ Source systems:
 | IDSSE tracking | metres, 105 x 68 | centre spot | absolute |
 | Metrica events and tracking | normalised 0 to 1, pitch taken as 105 x 68 m (per the sample README, `docs/data_preview.md`) | top left, (0.5, 0.5) is the kick-off point | absolute; which team attacks +x in each period to verify on the sample |
 
-**Canonical system (decided):** metres, origin at the centre spot, x from -52.5 to +52.5, y from -34 to +34.
+**Canonical system (decided):** metres, origin at the centre spot, x from -L/2 to +L/2, y from -W/2 to +W/2, where `L` and `W` are the match's pitch length and width (`Match.pitch`, 1.1). For a 105 x 68 pitch that is x from -52.5 to +52.5 and y from -34 to +34. [PROPOSED review edit] Pitch size is read per match where the source gives it (IDSSE: `PitchX`, `PitchY`) and assumed to be 105 x 68 where it does not (StatsBomb, Metrica). The assumption is a known error source for metre distances on those two sources.
 
 Conversions into canonical (before any direction handling):
-- StatsBomb: `x_m = (x - 60) * 105 / 120`, `y_m = (40 - y) * 68 / 80` (y flipped, see below)
-- IDSSE events: `x_m = x - 52.5`, `y_m = y - 34` (no flip, verified below)
+- StatsBomb: `x_m = (x - 60) * L / 120`, `y_m = (40 - y) * W / 80` (y flipped, see below; `L` = 105, `W` = 68 assumed)
+- IDSSE events: `x_m = x - L/2`, `y_m = y - W/2` (no flip, verified below; the sample match has 105 x 68)
 - IDSSE tracking: none (no flip, verified below)
-- **[PROPOSED review edit]** Metrica: `x_m = (x - 0.5) * 105`, `y_m = (0.5 - y) * 68` (y flipped because y runs down from the top; to verify). The 105 x 68 size is an assumption from the README, not a measurement. Every metre threshold on Metrica (for example speed in m/s) inherits it, so report it as a known error source.
+- **[PROPOSED review edit]** Metrica: `x_m = (x - 0.5) * L`, `y_m = (0.5 - y) * W` (y flipped because y runs down from the top; to verify). `L` = 105 and `W` = 68 are an assumption from the README, not a measurement. Every metre threshold on Metrica (for example speed in m/s) inherits it, so report it as a known error source.
 
 **+y is the attacker's left (decided).** Reason: the number matches the word, so "on the left side" is `y > 0`. Rejected: StatsBomb's raw convention, where +y is the attacker's right.
 
@@ -391,15 +393,15 @@ Zone   = { name : string, region : Region }
 ```
 
 **Names that say left, right, third or attacking depend on whose view is meant (proposed).** A zone is written `Name@R`, with `R` a role (1.2). `@US` is the default. `Name@OPP` is the same region seen from the opponent's side, which is the canonical region mirrored in x and y (1.6).
-- Why: canonical coordinates point toward the goal `US` attacks, so `y > 0` is `US`'s left. P01's `zone(b.loc) IN LeftBuildupThird` applies to an `OPP` pass, so "left" could mean our left or theirs. The author must choose. `LeftBuildupThird@OPP` is x >= 17.5 and y <= -11.33; `@US` would be the opposite side of the pitch. This is a fourth ambiguity, next to the three in the program document.
+- Why: canonical coordinates point toward the goal `US` attacks, so `y > 0` is `US`'s left. P01's `zone(b.loc) IN LeftBuildupThird` applies to an `OPP` pass, so "left" could mean our left or theirs. The author must choose. `LeftBuildupThird@OPP` is x >= L/6 and y <= -W/6 (x >= 17.5 and y <= -11.33 on 105 x 68); `@US` would be the opposite side of the pitch. This is a fourth ambiguity, next to the three in the program document.
 - Rejected: names fixed to the canonical view (silently wrong for opponent events); a view picked automatically from the event's team (hides the choice).
 
-**Library of zones (placeholder numbers).** In the `US` view, in canonical metres:
-- Thirds by x: `DefThird` (x <= -17.5), `MidThird`, `AttThird` (x >= 17.5).
+**Library of zones (placeholder numbers).** In the `US` view, in canonical metres. [PROPOSED review edit] Boundaries are fractions of the pitch (`L`, `W` from `Match.pitch`), so zones scale with the pitch; the metre values below are for 105 x 68.
+- Thirds by x: `DefThird` (x <= -L/6, i.e. -17.5), `MidThird`, `AttThird` (x >= L/6, i.e. 17.5).
 - Halves: `OwnHalf` (x <= 0), `OppHalf` (x >= 0), as in 1.6.
-- Lateral thirds by y: `Left` (y >= 11.33), `Centre`, `Right` (y <= -11.33).
+- Lateral thirds by y: `Left` (y >= W/6, i.e. 11.33), `Centre`, `Right` (y <= -W/6, i.e. -11.33).
 - Zones combine by intersection: `LeftBuildupThird` = `Left` and `DefThird`.
-- The author can also define a zone as a rectangle or polygon in canonical metres.
+- The author can also define a zone as a rectangle or polygon in canonical metres (fixed, not scaled). Distances in queries (`15m`) are always metres and do not scale.
 - The numbers are placeholders: the sources give none (P01, P12, P16), and StatsBomb's own 120 x 80 lines are not the same as ours after conversion. Review them against hand-checked cases.
 
 Zones are closed (the boundary belongs to the zone) and may overlap. A zone is a `Region`, so the visible-area rule (1.5) can test whether it lies inside `seen`. A point whose position is unknown follows 1.5.
@@ -787,3 +789,10 @@ Template:
 - **Why / forced by:** P04 (side to side and back, starting on either side).
 - **Rejected:** writing the pattern twice with `OR`.
 - **Status:** proposed by Kieran, to be approved.
+
+### D-040: Pitch size is a per-match value (1.1, 1.6, 1.9)
+- **Decision:** `Match.pitch = {L, W}` in metres. IDSSE gives it (`PitchX`, `PitchY`); StatsBomb and Metrica do not, so 105 x 68 is assumed. Canonical coordinates run from -L/2 to +L/2 and -W/2 to +W/2. Library zones are fractions of `L` and `W`; literal distances in queries stay in metres.
+- **Why / forced by:** real pitches vary and IDSSE reports the true size. Fixing 105 x 68 would put zone edges and every metre distance slightly wrong on a different pitch.
+- **Rejected:** fixing 105 x 68 everywhere (wrong where the size is known); scaling query distances with the pitch (a "15m" press radius should not change by stadium).
+- **Cost:** on StatsBomb and Metrica the size stays an assumption (Metrica: speed thresholds in m/s inherit it).
+- **Status:** proposed, review edit, to be approved.
