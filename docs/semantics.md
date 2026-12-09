@@ -2,12 +2,12 @@
 
 Plain-English rules first, symbols later. One decision per entry: what, why (and which corpus pattern forced it), what was rejected.
 
-**How to read the status labels.** Text from the team's earlier commits (1.1-1.3 as written, 1.6) stands as written. Anything marked **[PROPOSED by Kieran, to be approved]** is Kieran's working proposal and is not agreed with Zesan and Bashir. This covers 1.4, 1.7, the proposed edits inside 1.1-1.3, and decisions D-001 to D-022 in the decision log. Nothing marked proposed should be treated as settled until the team approves it.
+**How to read the status labels.** Text from the team's earlier commits (1.1-1.3 as written, 1.6) stands as written. Anything marked **[PROPOSED by Kieran, to be approved]** is Kieran's working proposal and is not agreed with Zesan and Bashir. This covers 1.4, 1.7, the proposed edits inside 1.1-1.3, and decisions D-001 to D-022 in the decision log. Nothing marked proposed should be treated as settled until the team approves it. Edits made after Kieran's review of D-001 to D-034 are marked **[PROPOSED review edit]**.
 
 ## Open questions
 
 - [~] Total order over events with equal or duplicate timestamps: sequencing uses (period, t, seq), windows use the clock only (see 1.7). [PROPOSED by Kieran, to be approved; provisional]
-- [~] Which 25 Hz tracking source: IDSSE. [PROPOSED by Kieran, to be approved] (see D-001). Metrica stays as a fallback sample
+- [~] Which 25 Hz tracking source: both IDSSE and Metrica, plus StatsBomb for events and 360 (see D-001). [PROPOSED review edit, to be approved]
 - [~] What counts as one possession, and do patterns reset when it changes: defined from controlling events; no reset by default, scoping is opt-in (see 1.8). [PROPOSED, to be approved]
 - [~] Which clock do time windows use: game clock (see 1.7). [PROPOSED by Kieran, to be approved]
 - [ ] Negation over intervals; repetition
@@ -24,12 +24,12 @@ A **match** is the unit a query runs over. It bundles everything recorded about 
 ```
 Match = {
   id        : MatchId
-  source    : statsbomb | metrica
+  source    : statsbomb | idsse | metrica
   home, away: Team                      -- see 1.2
   periods   : [Period]                  -- in order
   events    : [Event]                   -- see 1.4; totally ordered (section 4)
   frames360 : Event -> Frame?           -- StatsBomb 360 only; at most one per event
-  tracking  : [Frame]?                  -- Metrica only; 25 Hz
+  tracking  : [Frame]?                  -- IDSSE or Metrica; 25 Hz
   meta      : { date?, competition?, season?, stadium?, ... }   -- not queryable
 }
 
@@ -70,9 +70,9 @@ Where each field comes from:
 
 **StatsBomb and Metrica are never joined (fact, not a choice).** They never cover the same game. A pattern that needs both events and tracking (P04, P18, P21) can only run on a Metrica match with its own events.
 
-**[PROPOSED by Kieran, to be approved] Edits to 1.1 if IDSSE is the tracking source (D-001, D-002 to D-007):**
-- Add `idsse` to `Match.source` (`statsbomb | idsse | metrica`), and `tracking` comes from IDSSE as well as Metrica.
-- The "never joined" rule becomes: events and tracking join only within one source and one match. IDSSE ships its own synced events, so P04, P18 and P21 run on IDSSE with those events. StatsBomb is never mixed with tracking (D-007).
+**[PROPOSED by Kieran, to be approved] Edits to 1.1 now that IDSSE and Metrica are both used (D-001, D-002 to D-007):**
+- `Match.source` is `statsbomb | idsse | metrica` (applied in the record above), and `tracking` comes from IDSSE or Metrica. The table above has no IDSSE column; IDSSE fields are given in 1.5, 1.6 and 1.7.
+- The "never joined" rule becomes: events and tracking join only within one source and one match. IDSSE ships its own synced events, and Metrica has its own event file (to verify), so P04, P18 and P21 run on either with its own events. StatsBomb is never mixed with tracking (D-007). [PROPOSED review edit]
 - IDSSE events lack Pressure, Carry, Ball Receipt and Dribble events, so those are derived from tracking on IDSSE (D-019).
 - Dead-ball stops inside a period do not break a pattern; only a period boundary does (D-005).
 - The other 1.1 choices (one match, `US` run both ways, periods 1-4, derived score) are kept as written (D-002, D-003, D-004, D-006).
@@ -152,7 +152,8 @@ Where each part comes from:
 
 **The only declared position is goalkeeper (decided).** `keeper(p, t)` is part of the data model. Other positions (full-back, centre-back, winger) are not: they are worked out from where players stand, like the shape patterns in 1.2.
 - Why: several patterns need keeper vs outfield players (P23 "outfield players", P30 "second-last defender", which counts the keeper). It is the one position all sources can give: StatsBomb events and the 360 `keeper` flag have it directly, and Metrica can infer it. Patterns that name other positions (P04 and P31 "full-back") mean where the player is, not the label.
-- Rejected: StatsBomb's `position.name` (about 25 values) as a queryable field. 360 frames and Metrica don't have it, and it would make "full-back" mean the team-sheet label. This follows the same reasoning as "No declared formation" in 1.2.
+- Rejected: StatsBomb's `position.name` (about 25 values) as the *only* meaning of "full-back". 360 frames and Metrica don't have it, and it would make "full-back" mean the team-sheet label. This follows the same reasoning as "No declared formation" in 1.2.
+- **[PROPOSED review edit] Optional `role_label`.** Where a source records a player's position group (StatsBomb events, IDSSE `PlayingPosition`), it is kept as an optional field next to the coordinate-based definition, and is unknown where the source has none (360 frames, Metrica). Coaching sentences say "right-back" about the role, so P04 and P31 need both readings. This also protects the 90% exit criterion if the coordinate definition turns out hard to write.
 
 **Who is on the pitch changes over time (decided).** `players(R, t)` is the set of players of team `R` on the pitch at instant `t`. It returns `Player` values (id and team), not a count and not positions: `count(players(R, t))` gives the number, and where a player stands comes from a frame (1.5). Substitutions, temporary exits (`Player Off` / `Player On`, e.g. injury treatment) and red cards change it.
 - Why: counts such as P01's "at least three players ahead of the ball" must not include substitutes or sent-off players.
@@ -167,7 +168,7 @@ Where each part comes from:
 - Why: a `NaN` can mean "substituted off" or "not tracked for a moment", and the two must not be confused. A substituted player cannot come back on, so a player's span has no real gaps from substitutions.
 - Known limit: a temporary exit (e.g. injury treatment) also shows as a `NaN` gap, so the player counts as on the pitch with an unknown position while actually off. This can turn a definite answer into unknown, but never into a wrong true or false.
 - Rejected: treating every `NaN` frame as off the pitch. A short tracking dropout would then remove a player from counts such as P01's.
-- **[PROPOSED by Kieran, to be approved]** Kept, but only used if Metrica is the tracking source. If IDSSE is chosen (D-001), starters come from the match info (`Starting="true"`) and changes from substitution events (D-017). IDSSE marks starting keepers with `PlayingPosition="TW"`; a substitute keeper must be inferred from substitution events (D-014). The reason "Metrica players are anonymised" for "queries name no players" is weaker with IDSSE, but the rule stands because patterns are not player-specific (D-013). Also: IDSSE tracking has player ids, so following a player between frames is possible there; only 360 frames lack ids.
+- **[PROPOSED by Kieran, to be approved]** Kept, and used for Metrica matches now that both tracking sources are used [PROPOSED review edit]. For IDSSE matches (D-001), starters come from the match info (`Starting="true"`) and changes from substitution events (D-017). IDSSE marks starting keepers with `PlayingPosition="TW"`; a substitute keeper must be inferred from substitution events (D-014). The reason "Metrica players are anonymised" for "queries name no players" is weaker with IDSSE, but the rule stands because patterns are not player-specific (D-013). Also: IDSSE tracking has player ids, so following a player between frames is possible there; only 360 frames lack ids.
 
 ### 1.4 Event **[PROPOSED by Kieran, to be approved]**
 
@@ -175,7 +176,7 @@ An **event** is one recorded thing in the match data (a pass, a tackle, a shot).
 
 **One shared shape (D-018).** Every source's events are converted into the same shape, so `type = Pass` means the same on StatsBomb and IDSSE. Source-specific detail is kept as optional extra fields.
 
-**One list of types (D-019).** Pass, cross, shot, tackle or duel, recovery, foul, set piece, substitution, card, goal, pressure, carry, receipt, dribble, miscontrol, interception, block, dribbled past. The last three were added for P02. An interception that wins the ball also counts as a recovery (1.8). Each type has one definition. A source either records a type or derives it from tracking. If a source cannot supply a type, conditions on it are unknown, not false.
+**One list of types (D-019).** Pass, cross, shot, tackle or duel, recovery, foul, set piece, substitution, card, goal, pressure, carry, receipt, dribble, miscontrol, interception, block, dribbled past, clearance, goalkeeper action (save or catch). The three after `miscontrol` were added for P02; the last two [PROPOSED review edit] are needed by 1.8, because a clearance or a keeper save is a deliberate touch that decides who holds the ball. An interception that wins the ball also counts as a recovery (1.8). Each type has one definition. A source either records a type or derives it from tracking. If a source cannot supply a type, conditions on it are unknown, not false.
 
 **Stored fields (D-020):** `id`, `type`, `subtype`, `team` (`US` / `OPP`), `player`, time (`period`, `t`, `seq`, see 1.7), `location` (canonical, see 1.6), `outcome`, `end_location`, `recipient`, `restart` (open play, or corner, free kick, throw-in, goal kick, kick-off, penalty). Checked against corpus v0.3.0: end location (P03, P07, P12, P27), recipient (P12, P18, P31), restart (P02, P06, P13, P32).
 
@@ -252,13 +253,13 @@ Other cases:
 - Assumption to verify (needs `data/`): the 360 list is complete inside the visible area, so a player missing from the list is outside it.
 - Rejected: "unknown whenever the region touches outside `seen`" (simpler, but never gives a definite false for a count); guessing where unseen players probably are (for example "deep defenders are usually unseen", P08, P09), which would put a guess inside a definite answer.
 
-**Speed and acceleration are computed from positions (proposed).** The language's `speed` comes from the distance between frames over time, so it means the same on IDSSE and Metrica. IDSSE's own per-frame speed and acceleration are kept as optional extras and used only to check our values (D-001, independence hygiene). The length of the time step is set in section 2.
+**Speed and acceleration are computed from positions (proposed).** The language's `speed` comes from the distance between frames over time, so it means the same on IDSSE and Metrica. IDSSE's own per-frame speed and acceleration are kept as optional extras, used only as a sanity check on our arithmetic. They are computed by the provider from the same positions, so they are not independent evidence (D-001, D-025). [PROPOSED review edit] The length of the time step is set in section 2.
 - Rejected: using the provider's speed in the language (only IDSSE has it, and there would be nothing independent to check against).
 
 **Missing positions use "unknown" (proposed).** As in D-022, a player who is on the pitch but has no position in a tracking frame is listed with `loc` unknown, so a condition on that position is unknown. A player who is off the pitch is not listed.
 
-**360 frames take their event's time and ball position (proposed).** A freeze frame has no time of its own (1.7), and no ball entry, so the ball is taken to be at the event's `location`.
-- Consequence: P01's "ahead of the ball at the regain" on StatsBomb means ahead of where the regain was recorded. This is an approximation.
+**360 frames take their event's time, and their ball position when the actor has the ball (proposed).** A freeze frame has no time of its own (1.7), and no ball entry. When the event is one where the actor touches the ball (pass, cross, shot, carry, receipt, recovery, interception, dribble, miscontrol, clearance, goalkeeper action, set-piece restart), the ball is taken to be at the event's `location`. For any other type (pressure, block, foul, dribbled past, duel without possession) the ball is **unknown**, and conditions on it follow 1.5. [PROPOSED review edit]
+- Consequence: P01's "ahead of the ball at the regain" on StatsBomb means ahead of where the regain was recorded. This is an approximation. A pressure's location is the presser, not the ball, so using it would put the ball in the wrong place.
 
 Events line up with 25 Hz frames by the rule in 1.7.
 
@@ -271,6 +272,7 @@ Source systems:
 | StatsBomb events and 360 | abstract 120 x 80 grid | corner | per team: each team's events are written as if it attacks toward x = 120 (checked: both goalkeepers sit at x of about 10 in every period) |
 | IDSSE events | metres, 105 x 68 | corner | absolute (check against `KickOff` `TeamLeft`/`TeamRight` per period) |
 | IDSSE tracking | metres, 105 x 68 | centre spot | absolute |
+| Metrica events and tracking | normalised 0 to 1, pitch taken as 105 x 68 m (per the sample README, `docs/data_preview.md`) | top left, (0.5, 0.5) is the kick-off point | absolute; which team attacks +x in each period to verify on the sample |
 
 **Canonical system (decided):** metres, origin at the centre spot, x from -52.5 to +52.5, y from -34 to +34.
 
@@ -278,6 +280,7 @@ Conversions into canonical (before any direction handling):
 - StatsBomb: `x_m = (x - 60) * 105 / 120`, `y_m = (40 - y) * 68 / 80` (y flipped, see below)
 - IDSSE events: `x_m = x - 52.5`, `y_m = y - 34` (no flip, verified below)
 - IDSSE tracking: none (no flip, verified below)
+- **[PROPOSED review edit]** Metrica: `x_m = (x - 0.5) * 105`, `y_m = (0.5 - y) * 68` (y flipped because y runs down from the top; to verify). The 105 x 68 size is an assumption from the README, not a measurement. Every metre threshold on Metrica (for example speed in m/s) inherits it, so report it as a known error source.
 
 **+y is the attacker's left (decided).** Reason: the number matches the word, so "on the left side" is `y > 0`. Rejected: StatsBomb's raw convention, where +y is the attacker's right.
 
@@ -351,7 +354,7 @@ How `seq` is assigned per source:
   | Metrica (823 events, sample game 1) | 0.00 s | 0.35 m | 0.35 m |
   | IDSSE (903 events, J03WMX) | about 0.45 s early (0.44 s first half, 0.48 s second) | 4.1 to 4.5 m | 4.9 to 5.2 m |
 
-  Metrica events carry tracking frame numbers, so they line up by construction. IDSSE event times are late and noisy (likely hand-tagged). The language does not correct for this: it assumes each source's times are right. Each loader may take an optional `event_time_offset` (seconds, default 0), kept outside the language. **Evaluation runs use 0**, so nothing is tuned on the reference events (independence rule). Report the IDSSE lag as a known error source for patterns that read tracking at an event's time (e.g. P01), and optionally add a sensitivity run with a 0.45 s shift. Metrica stays as a second source, with clean timing.
+  Metrica events carry tracking frame numbers, so they line up by construction. IDSSE event times are late and noisy (likely hand-tagged). The language does not correct for this: it assumes each source's times are right. Each loader may take an optional `event_time_offset` (seconds, default 0), kept outside the language. **[PROPOSED review edit, replaces "evaluation runs use 0"]** The offset is fitted once per source from tracking against events (never from StatsBomb labels), fixed before any evaluation, and applied to every run. The independence rule is about reference labels, and this fit uses neither them nor any pattern result. Report results with the fitted offset and with 0. An error of 4 m or more matters for patterns that read tracking at an event's time (e.g. P01). Metrica stays as a second source, with clean timing.
 
 ### 1.8 Possession **[PROPOSED, to be approved]**
 
@@ -362,7 +365,7 @@ Possession = { team : Role, period : 1..4, start : Instant, end : Instant }
 possession : Event -> Possession      -- the possession the event falls in (events of either team)
 ```
 
-**The language defines possession itself (proposed).** A *controlling event* is a pass, cross, shot, carry, set-piece restart, or recovery (this includes an interception or a won tackle). Every source records these or can derive them (D-019). Then:
+**The language defines possession itself (proposed).** A *controlling event* is a pass, cross, shot, carry, set-piece restart, clearance, goalkeeper save or catch, or recovery (this includes an interception or a won tackle). [PROPOSED review edit: clearance and goalkeeper action added] Every source records these or can derive them (D-019). Then:
 - A possession for team T starts at the first controlling event by T after the other team held the ball, or at the first controlling event of a period (the kick-off).
 - It continues through any events, of either team, that are not controlling (a pressure, a lost duel, a foul committed).
 - It ends just before the other team's next controlling event, or at the end of the period.
@@ -406,18 +409,18 @@ Zones are closed (the boundary belongs to the zone) and may overlap. A zone is a
 An **interval** is a stretch of game-clock time inside one period.
 
 ```
-Interval = { period : 1..4, start : t, end : t }      -- start <= end, both ends included
+Interval = { period : 1..4, start : t, end : t }      -- start < end; start included, end not: [start, end)
 ```
 
-A single frame is an interval with start = end. An interval cannot span two periods (D-005). Events and frames use the same clock (1.7), so an instant `t` is *in* an interval if `start <= t <= end`. This is how instantaneous events and interval-valued state meet. An event between two frames sees the earlier one (1.7).
+A single tracking frame is the interval `[t_k, t_k + 0.04 s)`, as in 1.7, and a run of frames `i..j` is `[t_i, t_j + 0.04 s)`. A 360 frame is an instant, not an interval. An interval cannot span two periods (D-005). Events and frames use the same clock (1.7), so an instant `t` is *in* an interval if `start <= t < end`. An event between two frames sees the earlier one (1.7), so it is in the interval exactly when that frame is. [PROPOSED review edit: was closed at both ends, which dropped the last 0.04 s and contradicted 1.7] This is how instantaneous events and interval-valued state meet. An event between two frames sees the earlier one (1.7).
 
 **State over time gives definite and possible intervals (proposed).** A condition on positions (for example "speed > 7 m/s", "back line below 30 m") is evaluated frame by frame to true, false or unknown (1.5). Frames in a tracking feed are 0.04 s apart. Then:
 - a **definite interval** is a maximal run of consecutive frames where the condition is true,
 - a **possible interval** is a maximal run where it is true or unknown (so each contains the definite ones inside it).
 
-"Holds throughout [a, b]" is true if every frame in [a, b] is true, false if any frame is false, and unknown otherwise.
+"Holds throughout [a, b)" is true if every frame in [a, b) is true, false if any frame is false, and unknown otherwise.
 - Why: the program document asks for interval semantics, and this is the same true / unknown / false meaning as 1.5 applied along time.
-- Operations the corpus needs (written in section 2): `in` (instant inside interval), `throughout` (P05 "only engage", P08 "across the whole possession"), `meets` (P28: the second movement starts where the first ends), `for at least d` and a largest gap to bridge (P14 runs, P28 "no pause").
+- Operations the corpus needs (written in section 2): `in` (instant inside interval), `throughout` (P05 "only engage", P08 "across the whole possession"), `meets` (P28: the second movement starts where the first ends, i.e. `first.end = second.start`; consecutive runs of frames meet exactly), `for at least d` and a largest gap to bridge (P14 runs, P28 "no pause").
 - Used by: a possession (1.8) is an interval with a team. Event `end` and `during`, if added later (1.7), use this same type.
 - Only tracking has regular frames, so episodes are built from tracking. 360 frames are single instants.
 
@@ -428,10 +431,10 @@ A single frame is an interval with start = end. An interval cannot span two peri
 A **player set** is a team's players as seen in one frame, used for counting and quantifying ("at least three of our players ahead of the ball").
 
 ```
-PlayerSet = { listed : [PlayerPos], unseen : int }       -- PlayerPos is defined in 1.5
+PlayerSet = { listed : [PlayerPos], unseen : int, seen : Region }   -- PlayerPos and `seen` are defined in 1.5
 ```
 
-`players(R, t)` (1.3) gives the players on the pitch. Evaluated against the frame at `t` it gives a `PlayerSet`: `listed` are the players with a position in the frame, and `unseen` is how many more are on the pitch but outside `seen` (always 0 on a tracking frame). In a 360 frame the listed players have no identity (1.3), only the actor is linked to a `Player`.
+`players(R, t)` (1.3) gives the players on the pitch. Evaluated against the frame at `t` it gives a `PlayerSet`: `listed` are the players with a position in the frame, `unseen` is how many more are on the pitch but outside `seen` (always 0 on a tracking frame), and `seen` is copied from the frame. The set needs `seen` because the rule in 1.5 asks whether a region such as a zone lies inside it. The keeper is known from `keeper(p, t)` (1.3): if the keeper is not listed, they are one of the unseen, and "drop the keeper" lowers `unseen` by one. [PROPOSED review edit] In a 360 frame the listed players have no identity (1.3), only the actor is linked to a `Player`.
 
 Operations the corpus needs (written in section 2):
 - filter by a position condition: in a zone, ahead of or behind the ball, within a distance of a point;
@@ -534,13 +537,14 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 
 Template:
 
-### D-001: Tracking source is IDSSE (PROPOSED, not agreed with the team)
-- **Status:** proposed by Kieran, working assumption only. Zesan and Bashir have not confirmed. Do not treat as settled.
-- **Decision:** use IDSSE (DFL, 105x68 centred, all players tracked, speed and acceleration per frame, synced official events) as the 25 Hz tracking source. StatsBomb stays the source for events and labels. Metrica stays as a small fallback sample.
-- **Why:** every player is visible; provider speed/acceleration lets us check our kinematic predicates against something we did not compute; synced events allow event-plus-tracking patterns (P04, P18, P21) on one match; 7 matches allow a holdout.
-- **Costs:** IDSSE events are DFL format, not StatsBomb's schema, so they need a mapping; about 400 MB of XML tracking per match; `CLAUDE.md` goal 2 ("2-3 tracking predicates on Metrica") would need rewording.
-- **Affects:** Kevin's 1.1 (source list is `statsbomb | metrica`; "never joined" claim) and 1.3 (anonymised-players reasoning); 1.5 Frame; 1.7 clock conversions (already cover IDSSE).
-- **Rejected (for now):** Metrica only (anonymous, positions only, nothing independent to check against).
+### D-001: Both IDSSE and Metrica are 25 Hz tracking sources (PROPOSED, not agreed with the team)
+- **Status:** proposed. Originally written as IDSSE with Metrica as fallback. The team plan is now to use both, plus StatsBomb. [PROPOSED review edit] Zesan and Bashir have not confirmed.
+- **Decision:** IDSSE (DFL, 105x68 centred, all players tracked, synced official events) and Metrica (3 anonymised games, positions only, own event file) are both tracking sources. StatsBomb stays the source for events, 360 frames and labels.
+- **Why:** IDSSE gives full visibility, named matches and 7 matches for a holdout. Metrica has clean timing (events carry frame numbers, 1.7) and a second source shows the language does not depend on one provider's format.
+- **Costs:** two mappings for events and tracking; IDSSE events are DFL format and need a mapping; about 400 MB of XML tracking per match; Metrica's 105 x 68 pitch size is an assumption (1.6); hand-checking tracking patterns happens on two sources. `CLAUDE.md` goal 2 ("2-3 tracking predicates on Metrica") needs rewording.
+- **Independence:** IDSSE's own speed and acceleration come from the same positions, so they check our arithmetic but are not independent evidence (D-025).
+- **Affects:** 1.1 (source list, now `statsbomb | idsse | metrica`), 1.3 and D-017 (on-pitch rules for both), 1.5, 1.6 (Metrica row), 1.7, D-007.
+- **Rejected:** Metrica only (anonymous, positions only); IDSSE only (no second source, one provider's timing issues).
 
 ### D-002: One query runs on one match (1.1)
 - **Decision:** a query is evaluated on one match at a time. Results over many matches are the union, tagged with match id.
@@ -573,10 +577,10 @@ Template:
 - **Status:** agreed Kieran; team not yet confirmed.
 
 ### D-007: Events and tracking join only within an IDSSE match (1.1)
-- **Decision:** a pattern gets events and tracking only from the same source and match. Event-only patterns run on StatsBomb (and can be scored against its labels). Mixed patterns (P04, P18, P21) run on IDSSE with its own events. StatsBomb is never mixed with tracking.
+- **Decision:** a pattern gets events and tracking only from the same source and match. Event-only patterns run on StatsBomb (and can be scored against its labels). Mixed patterns (P04, P18, P21) run on IDSSE with its own events, or on Metrica with its own events (to verify). StatsBomb is never mixed with tracking.
 - **Why:** StatsBomb events and IDSSE/Metrica tracking never cover the same game.
 - **Checked on the samples:** IDSSE events (full match: 1715 events) cover passes, crosses, shots, tackles, ball claiming, fouls and set pieces, but have no Pressure, Carry, Ball Receipt or Dribble events and no counterpress flag. 108 `Delete` events retract earlier events and must be applied at load. Metrica events have the same gaps. On IDSSE, pressure, carry and receipt are derived from tracking.
-- **Depends on:** D-001 (IDSSE, proposed). If the team picks Metrica, the rule is the same with Metrica's own events.
+- **Depends on:** D-001 (both IDSSE and Metrica, proposed). The rule is the same for each source with its own events. [PROPOSED review edit]
 - **Status:** agreed Kieran; team not yet confirmed.
 
 ### D-008: Queries name roles, never teams (1.2)
@@ -620,8 +624,9 @@ Template:
 - **Decision:** `keeper(p, t)` is part of the data model. Other roles (full-back, winger, centre-back) are computed from coordinates, not taken from labels.
 - **Why / forced by:** P23 and P30 need keeper versus outfield; every source can give it. Labels can be wrong and roles shift during play. Patterns that say "full-back" (P04, P31) will need a coordinate-based definition (to design).
 - **Checked:** IDSSE match info marks starting keepers with `PlayingPosition="TW"`. A substitute keeper has no position listed, so a keeper coming on mid-match must be inferred from substitution events.
-- **Rejected:** StatsBomb `position.name` (about 25 values) as a queryable field; 360 frames and Metrica don't have it.
-- **Status:** agreed Kieran; team not yet confirmed.
+- **Rejected:** StatsBomb `position.name` (about 25 values) as the only meaning of "full-back"; 360 frames and Metrica don't have it.
+- **[PROPOSED review edit]:** keep an optional `role_label` (unknown where the source has none) next to the coordinate definition (1.3).
+- **Status:** agreed Kieran; team not yet confirmed. The `role_label` addition is new.
 
 ### D-015: Who is on the pitch changes over time (1.3)
 - **Decision:** `players(R, t)` is the set of team `R`'s players on the pitch at instant `t`. Substitutions, temporary exits and red cards change it. It returns players, not a count or positions.
@@ -637,8 +642,8 @@ Template:
 - **Status:** agreed Kieran (Kevin marked it "proposed"); team not yet confirmed.
 
 ### D-017: On-pitch status per source (1.3)
-- **Decision (IDSSE, main, depends on D-001):** starters come from the match info (`Starting="true"`); changes come from substitution events.
-- **Decision (Metrica, only if Metrica is used):** Kevin's rule. A player is on the pitch from their first to their last non-`NaN` frame in each period. A `NaN` inside that span means on the pitch with unknown position, so conditions on that player's position evaluate to unknown. Known limit: a temporary exit also shows as a `NaN` gap.
+- **Decision (IDSSE, depends on D-001):** starters come from the match info (`Starting="true"`); changes come from substitution events.
+- **Decision (Metrica, now in use with D-001):** Kevin's rule. A player is on the pitch from their first to their last non-`NaN` frame in each period. A `NaN` inside that span means on the pitch with unknown position, so conditions on that player's position evaluate to unknown. Known limit: a temporary exit also shows as a `NaN` gap.
 - **Rejected:** treating every `NaN` frame as off the pitch (a short dropout would remove a player from counts like P01's).
 - **Status:** agreed Kieran; team not yet confirmed.
 
@@ -652,7 +657,7 @@ Template:
 - **Status:** agreed Kieran; team not yet confirmed.
 
 ### D-019: One list of event types, each recorded or derived per source (1.4)
-- **Decision:** there is one vocabulary of event types with one definition each (pass, cross, shot, tackle or duel, recovery, foul, set piece, substitution, card, goal, pressure, carry, receipt, dribble, miscontrol, interception, block, dribbled past). A source either records a type or derives it from tracking (D-007). If a source cannot supply a type at all, conditions on it are unknown, not false.
+- **Decision:** there is one vocabulary of event types with one definition each (pass, cross, shot, tackle or duel, recovery, foul, set piece, substitution, card, goal, pressure, carry, receipt, dribble, miscontrol, interception, block, dribbled past, clearance, goalkeeper action). A source either records a type or derives it from tracking (D-007). [PROPOSED review edit: clearance and goalkeeper action added] If a source cannot supply a type at all, conditions on it are unknown, not false.
 - **Why:** the language must not change with the source.
 - **Open:** a derived pressure will not exactly match StatsBomb's recorded one. Needs a definition from positions, and a check of how closely it reproduces StatsBomb's.
 - **Rejected:** a "core" list plus a "StatsBomb-only" list (the language itself would change by source).
@@ -688,14 +693,14 @@ Template:
 
 ### D-025: Speed and acceleration are computed from positions (1.5)
 - **Decision:** the language computes `speed` itself, the same on IDSSE and Metrica. IDSSE's per-frame values are optional extras used only for checking.
-- **Why:** one meaning across sources, and something independent to check against (D-001).
+- **Why:** one meaning across sources. IDSSE's own values give a sanity check on our arithmetic, but they come from the same positions, so they are not independent evidence. [PROPOSED review edit]
 - **Rejected:** using the provider's values in the language.
 - **Open:** the time step used for the difference (section 2).
 - **Status:** proposed, to be approved.
 
 ### D-026: 360 frames inherit their event's time and ball position (1.5)
-- **Decision:** a freeze frame takes the time of its event (1.7) and puts the ball at the event's `location`.
-- **Why:** the freeze frame has neither.
+- **Decision:** a freeze frame takes the time of its event (1.7). The ball is put at the event's `location` only for events where the actor touches the ball; for other types (pressure, block, foul, dribbled past) the ball is unknown. [PROPOSED review edit]
+- **Why:** the freeze frame has neither time nor ball, and a pressure's location is the presser, not the ball.
 - **Consequence:** an approximation for "ahead of the ball" patterns on StatsBomb (P01).
 - **Status:** proposed, to be approved. Ball entry to verify when `data/` is restored.
 
@@ -726,24 +731,25 @@ Template:
 - **Rejected:** names fixed to the `US` view; a view chosen silently from the event's team.
 - **Status:** proposed, to be approved. Numbers to review.
 
-### D-031: An interval is a closed stretch inside one period; state gives definite and possible intervals (1.10)
-- **Decision:** `Interval = (period, start, end)`. A condition evaluated per frame gives definite intervals (true frames) and possible intervals (true or unknown frames). "Throughout" is true, false or unknown by the frames in it.
+### D-031: An interval is a half-open stretch inside one period; state gives definite and possible intervals (1.10)
+- **Decision:** `Interval = (period, start, end)`, half-open `[start, end)` [PROPOSED review edit]. A condition evaluated per frame gives definite intervals (true frames) and possible intervals (true or unknown frames). "Throughout" is true, false or unknown by the frames in it.
 - **Why / forced by:** P05, P08, P14, P28 and the program document's interval semantics.
-- **Rejected:** open or half-open ends (frame spacing is fixed, so a closed interval is simpler to state).
+- **Rejected:** closed ends. A frame holds over `[t_k, t_k + 0.04 s)` (1.7), so a closed interval drops the last 0.04 s, puts an event between two frames outside a true interval, and makes `meets` fail for consecutive runs.
 - **Open:** negation over intervals, repetition.
 - **Status:** proposed, to be approved.
 
 ### D-032: A PlayerSet is the listed players plus a count of unseen players (1.11)
-- **Decision:** `PlayerSet = { listed, unseen }`, made by evaluating `players(R, t)` against the frame at `t`. Counts, quantifiers and order operations follow D-027.
+- **Decision:** `PlayerSet = { listed, unseen, seen }` (`seen` added in review, so region tests can use 1.5), made by evaluating `players(R, t)` against the frame at `t`. Counts, quantifiers and order operations follow D-027.
 - **Why / forced by:** P01, P08, P09, P23, P30.
 - **Rejected:** a plain list of listed players.
 - **Status:** proposed, to be approved.
 
-### D-033: One match per ending event, covering the most time (section 4)
-- **Decision:** when several matches end at the same event, only the one that starts earliest is returned.
-- **Why / forced by:** P01. Four build-up passes should give one match, not one each for the last 2, 3 and 4.
-- **Rejected:** returning every combination (the same play reported many times).
-- **Status:** proposed by Kieran, to be approved.
+### D-033: One match per ending event, definite first, then covering the most time (section 4)
+- **Decision:** when several matches end at the same event, only one is returned: a true match is preferred to an unknown one, and among those of the same truth value the one that starts earliest. [PROPOSED review edit] Ties on start are broken by the lowest `seq` for each step in order. A repeated step binds every event of that step inside the match. Matches that share a start event are reported once, with the earliest ending event, so two regains in a row do not report one play twice. [PROPOSED review edit]
+- **Why / forced by:** P01. Four build-up passes should give one match, not one each for the last 2, 3 and 4. A longer match that is only unknown must not hide a shorter definite one (1.5).
+- **Rejected:** returning every combination (the same play reported many times); "longest" without regard to truth value.
+- **Open:** section 4 is not written yet, so this rule is a statement of intent until the semantics define it.
+- **Status:** proposed by Kieran, to be approved. The truth-value preference, tie rule and share-a-start rule are new.
 
 ### D-034: Other events may fall between steps, and steps may overlap when written so (section 4)
 - **Decision:** a sequence does not require its events to be adjacent. A step may be placed to overlap an earlier one (P01: presses during the build-up, before the back-pass). All steps stay within one period (D-005).
