@@ -390,7 +390,12 @@ possession : Event -> Possession      -- the possession the event falls in (even
 - Why: P01 and P02 cross a possession change by design (the opponent's pass, then our regain), so a default reset would stop them matching. P10, P11, P13, P20 and P32 are written about one team's passage of play and ask for the scope.
 - Rejected: reset on every change (breaks P01, P02, P23); never scope (P10, P11 would need hand-written checks).
 
-**Related definitions.** A turnover (D-021, P02, P23, P24) can now be defined in section 3 as a change of holder that is not a restart by the same team. "Regain" in the press-trap (any touch or established control) is a separate open question and is not decided here. A frame's holder is the holder at the latest event at or before the frame time, using the event-to-frame rule in 1.7.
+**Related definitions.** A **change of holder** is the start of a possession by a team other than the previous holder (1.8). A **turnover** (D-021, P02, P23, P24) is a change of holder that happens in open play. [PROPOSED review edit]
+- The turnover is at the time of the new possession's first controlling event (the regain), and the team that lost the ball is the previous holder.
+- It is an *open-play* turnover when that first controlling event has `restart` = open play (D-020). If it is a goal kick, throw-in, corner, free kick, penalty or kick-off, the ball went dead first and the change is a dead-ball change, not a turnover. P02 asks for an open-play turnover, and P03 starts from one.
+- Examples: a pass intercepted, a tackle won, or a goalkeeper catching a shot are open-play turnovers. A shot that goes wide, followed by the other team's goal kick, is not. A shot saved for a corner is not (the next controlling event is the corner by the same team).
+- If the first controlling event's `restart` is unknown (D-022), the turnover is unknown, not false.
+- P23's "loses the ball" is read the same way, so the ball going out of play is not a loss. If the team wants that included, it needs a second named test (`change_of_holder`), which this decision leaves available but does not use. "Regain" in the press-trap (any touch or established control) is a separate open question and is not decided here. A frame's holder is the holder at the latest event at or before the frame time, using the event-to-frame rule in 1.7.
 
 ### 1.9 Zone **[PROPOSED, to be approved]**
 
@@ -683,7 +688,10 @@ Template:
 ### D-021: Derived event concepts are defined later, not stored (1.4)
 - **Decision:** turnover (P02, P23, P24), touch count (P04) and under-pressure (P24) are not stored fields. They are named definitions built from basic events, like P01's `regain` macro. How definitions are written belongs to section 3 (syntax). What each one means is a decision to make there.
 - **Why:** no single event records them, and IDSSE has no receipts, so sources would record them inconsistently.
-- **Status:** agreed Kieran; team not yet confirmed. Parked for section 3.
+- **[PROPOSED review edit] Turnover defined (1.8):** a change of holder whose new possession starts with a controlling event with `restart` = open play. Dead-ball changes (goal kick, throw-in, corner, free kick, penalty, kick-off) are not turnovers; an unknown `restart` gives an unknown turnover. Touch count and under-pressure remain parked for section 3.
+- **Why / forced by:** P02 (open-play turnover), P03, P23, P24.
+- **Rejected:** any change of holder (a goal kick after a wide shot would start a counterpress window that StatsBomb does not count).
+- **Status:** agreed Kieran; team not yet confirmed. Parked for section 3, except the turnover definition above, which is proposed.
 
 ### D-022: Missing event fields: "none" versus "unknown" (1.4)
 - **Decision:** an event field is in one of three states. It has a value; it is **none** (does not apply, e.g. the recipient of a failed pass), so a condition on it is false; or it is **unknown** (the source should have it but does not, e.g. a missing location), so a condition on it is unknown.
