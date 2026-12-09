@@ -319,10 +319,13 @@ How each source converts to (`period`, `t`):
 **Ordering and ties (decided for now, revisit after hand-checking tied cases in the viewer).** Two rules:
 1. **Sequencing ("then") uses a total order** on (`period`, `t`, `seq`). `seq` is a tie-break number assigned by each source's loader, so events with equal `t` still have a definite order.
 2. **Time windows use the clock only.** A 0 s gap counts as inside any window, whichever event comes first in the order. So an arbitrary tie order cannot flip a window or a negation ("no pressure in the 3 s before the pass").
+   - **[PROPOSED review edit] Windows are measured by the clock difference, not by position in the order.** A "before" window of `d` seconds around an event at `t` holds the events with `t - d <= t_e <= t`, and an "after" window holds those with `t <= t_e <= t + d`. An event tied with the pass (same `t`) is in both windows, even when it comes later in the order. So "no pressure in the 3 s before the pass" fails if a pressure shares the pass's timestamp, whichever of the two has the lower `seq`.
+   - **Order and window can disagree on a tie, on purpose.** A pressure tied with a pass but ordered after it is "after" the pass for `then`, and still "inside the 3 s before" window. This is the intended reading: a 0 s gap is below what the data can resolve, so the window errs toward counting the event.
+   - **Which rule applies where:** `then` (sequencing) uses the order; `within d`, `before d`, `after d`, and `gameclock(x) - gameclock(y)` use only the clock; negation inside a window uses the window rule.
 - **Why:** ties are common (43% of StatsBomb time slots in the sample match). Most are one real moment recorded as several events (receipt and carry, foul committed and foul won). Natural patterns such as "receipt, then pass" must still match. A 0 s gap is below what the data can resolve.
 - **Forced by:** P01, P02 (windows); any pattern using `sequence`.
 - **Rejected:** (1) treating tied events as simultaneous, with no order (breaks "receipt, then pass"); (2) one order for everything, windows included (window results would depend on the provider's arbitrary tie order).
-- **Possible later refinement:** report a match as "unknown" when it only holds under one tie order.
+- **Possible later refinement:** report a match as "unknown" when it only holds under one tie order. This would also cover the case above, where a tied event is inside a window but ordered on the other side.
 
 How `seq` is assigned per source:
 
