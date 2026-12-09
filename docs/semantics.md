@@ -449,7 +449,7 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 
 ## 2. Type system
 
-**[PROPOSED by Kieran, to be approved]** Says what kinds of values exist and what each operation accepts. A query that breaks a rule here is rejected before it runs. Spellings are not final: section 3 fixes how they are written.
+**[PROPOSED by Kieran, approved by Kevin]** Says what kinds of values exist and what each operation accepts. A query that breaks a rule here is rejected before it runs. Spellings are not final: section 3 fixes how they are written.
 
 ### 2.1 Types
 
@@ -807,28 +807,28 @@ Template:
 - **Decision:** `Instant - Instant` across two periods gives none, so a condition on it is false.
 - **Why / forced by:** game-clock time restarts each period (1.7), so the gap has no meaning. The period is data, so the query cannot be rejected before it runs.
 - **Rejected:** a type error (the period is not known before the query runs); counting time across the break.
-- **Status:** proposed by Kevin, to be approved.
+- **Status:** proposed by Kevin in type system review. Open to team changes.
 
 ### D-041: Arithmetic on a range gives a range (2.3)
 - **Decision:** `+`, `-`, `max`, `min` and `mean` work on each value in the range and give a range. Only a comparison gives back a `Truth` (D-027).
 - **Why / forced by:** P01's count with unseen players; the count is a range (D-032), and the table must say what happens to `count(S) + 1`.
 - **Rejected:** forcing a comparison straight after a count.
-- **Status:** proposed by Kevin, to be approved.
+- **Status:** proposed by Kevin in type system review. Open to team changes.
 
 ### D-042: `gameclock(e)`, `ball(t)` and positions inside `WHERE` (2.5)
 - **Decision:** `gameclock(e)` is the same as `e.t`. `ball(t)` is the ball's `Location` in the frame at `t`. Inside `S WHERE`, `x` and `y` are the position of the player being tested.
 - **Why / forced by:** P01, whose candidate syntax uses `gameclock(r)` and `x > ball.x AT r.t`.
 - **Rejected:** `AT` as a separate keyword (an instant is already an argument of `players` and `ball`).
-- **Status:** proposed by Kevin, to be approved.
+- **Status:** proposed by Kevin in type system review. Open to team changes.
 
 ### D-043: Angles wrap (2.7)
 - **Decision:** an `Angle` is wrapped to -180deg to 180deg after `+` or `-`; `abs` gives 0deg to 180deg.
 - **Why / forced by:** no corpus pattern needs it yet. Kept so that `angle_from_straight_back` and `45deg` (D-035) have a defined meaning when an angle is added or compared. To confirm with Kieran which pattern they were for.
 - **Rejected:** angles from 0deg to 360deg (350deg versus 10deg looks far apart).
-- **Status:** proposed by Kevin, to be approved.
+- **Status:** proposed by Kevin in type system review. Open to team changes.
 
 ### D-044: Arguments of a `DEFINE` have declared types (2.6)
 - **Decision:** each argument is written with a type, and a call with another type is rejected.
 - **Why / forced by:** D-035 catches unit mistakes; a helper with untyped arguments would let them back in.
 - **Rejected:** types inferred from the body (errors point at the body, not the call).
-- **Status:** proposed by Kevin, to be approved. Spelling is for section 3.
+- **Status:** proposed by Kevin in type system review. Open to team changes. Spelling is for section 3.
