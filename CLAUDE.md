@@ -8,7 +8,7 @@ Sub-project P3-a1 of the CARDS research program (El-Roby, "From Pixels to Decisi
 ## Goal
 Deliver:
 1. A written formal semantics (data model, type system, abstract syntax, semantics) for a language covering 90%+ of a corpus of 30-35 tactical patterns.
-2. A naive reference interpreter over StatsBomb events and 360 freeze frames, plus 2-3 tracking predicates on Metrica data.
+2. A naive reference interpreter over StatsBomb events and 360 freeze frames, plus 2-3 tracking predicates on IDSSE and Metrica data.
 3. A 2-D overhead animation viewer with step-through controls and a visible-area window.
 4. The "press-trap" example from the program document, fully worked and executed, with offline and streaming execution sketched by hand.
 
@@ -62,7 +62,7 @@ StatsBomb 360 frames only show players inside a `visible_area` polygon. Each can
 
 ## Data
 - StatsBomb open data: nested JSON events (~3,400 per match) plus 360 freeze frames
-- 25 Hz tracking source, **undecided between two options** (samples downloaded to `data/`, which is git-ignored):
+- 25 Hz tracking sources: **we plan to use both** (D-001 in `docs/semantics.md`, proposed, not yet confirmed by the whole team). Samples are downloaded to `data/`, which is git-ignored:
   - Metrica sample: 3 anonymised games ("Home"/"Away", no names or dates), positions only, CSV, small files. Pitch coordinates are normalised. No link to any StatsBomb match.
   - IDSSE (DFL, Bassek et al. 2025, CC-BY 4.0, https://github.com/spoho-datascience/idsse-data, data at https://doi.org/10.6084/m9.figshare.28196177): 7 named Bundesliga and 2. Bundesliga matches, full in-stadium TRACAB tracking (all players visible), with speed and acceleration per frame, plus synced official events. XML, about 400 MB of tracking per match. Pitch is 105x68 with the origin at the centre. Loadable with kloppy. Program document calls it the default independent ground truth. Sample downloaded: 1. FC Köln v FC Bayern München, 2022/23 matchday 34 (events and match info in full, first 20 MB of tracking).
 - Coordinates differ across sources (StatsBomb 120x80, Metrica normalised, IDSSE 105x68 centred), and StatsBomb flips attacking direction between periods, so "left" must be defined relative to the attacking team's direction.
