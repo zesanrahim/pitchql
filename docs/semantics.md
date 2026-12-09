@@ -464,7 +464,7 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 
 ### 2.2 Units (D-035)
 
-- A literal carries its unit: `15m`, `8s`, `2 m/s`, `45deg`, `0.75`.
+- A literal carries its unit: `15m`, `8s`, `2m/s`, `45deg`, `0.75`.
 - `+`, `-` and comparisons need the same type on both sides.
 - `Distance / Duration` is a `Speed`. `Speed * Duration` is a `Distance`. A measure divided by the same measure is a `Number`. A measure times or divided by a `Number` keeps its type.
 - `Instant - Instant` is a `Duration`, and needs both in the same period; across periods the result is none (a condition on it is false), because the period is data and not known before the query runs. `Instant + Duration` and `Instant - Duration` are `Instant`s.
@@ -474,6 +474,7 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 - A condition has type `Truth`: true, false or unknown. `AND`, `OR` and `NOT` are three-valued (D-027).
 - A field that does not apply is **none**: a condition on it is false. A field the source should have but does not is **unknown**: a condition on it is unknown (D-022).
 - A count over a `PlayerSet` with unseen players is a range of `Number`s. A comparison with a range is true if it holds for every value in it, false if for none, unknown otherwise (D-027).
+- Reading a field from a none value gives none (so `carrier(t).team` is none when nobody has the ball, and a condition on it is false). `carrier(t)` and `e.recipient` can be none; the types stay plain `Player`, with no `Player?`.
 - Arithmetic on a range works value by value and gives a range (`count(S) + 1` is a range). `max`, `min` and `mean` of a range-valued measure follow the same rule. Only a comparison turns a range back into a `Truth`.
 
 ### 2.4 Repeated steps are lists (D-036)
