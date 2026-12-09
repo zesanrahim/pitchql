@@ -770,28 +770,28 @@ Template:
 - **Decision:** `Distance`, `Duration`, `Speed` and `Angle` are separate types from `Number`.
 - **Why / forced by:** queries write `8s`, `15m`, `45deg` (P01, P08); mixing them is a mistake that should be caught.
 - **Rejected:** plain numbers everywhere (mistakes run silently).
-- **Status:** proposed by Kieran, to be approved.
+- **Status:** proposed by Kieran, to be approved. Approved by Kevin.
 
 ### D-036: A repeated step binds a list (2.4)
 - **Decision:** the author must say which element is meant (`first`, `last`, `ALL`, `ANY`).
 - **Why / forced by:** P01 (`b{2,}`).
 - **Rejected:** `b.location` as shorthand (unclear whether it means all, any or the first).
-- **Status:** proposed by Kieran, to be approved.
+- **Status:** proposed by Kieran, to be approved. Approved by Kevin.
 
 ### D-037: Authors can define named expressions (2.6)
 - **Decision:** `DEFINE` names an expression; no self-reference.
 - **Why / forced by:** P19, P21, P22, P24 reuse calculations.
 - **Rejected:** writing every expression in full.
-- **Status:** proposed by Kieran, to be approved.
+- **Status:** proposed by Kieran, to be approved. Approved by Kevin.
 
 ### D-038: The player with the ball in a tracking frame (2.5)
 - **Decision:** the nearest player of the team in possession, if within `carrier_radius` of the ball; otherwise none.
 - **Why / forced by:** P05 ("engage with an opponent who has the ball").
 - **Rejected:** nearest player of either team (a close defender could count, and it could disagree with possession).
-- **Status:** proposed by Kieran, to be approved. `carrier_radius` defaults to 2 m, which is our number.
+- **Status:** proposed by Kieran, to be approved. `carrier_radius` defaults to 2 m, which is our number. Approved by Kevin with modification.
 
 ### D-039: A side variable runs a pattern for each side (2.5)
 - **Decision:** `FOR s IN {Left, Right}` with `opposite(s)`. `s` has its own type, `Side`, which can stand in for a `Zone`.
 - **Why / forced by:** P04 (side to side and back, starting on either side).
 - **Rejected:** writing the pattern twice with `OR`.
-- **Status:** proposed by Kieran, to be approved.
+- **Status:** proposed by Kieran, to be approved. Approved by Kevin with modification.
