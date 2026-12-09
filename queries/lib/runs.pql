@@ -1,0 +1,44 @@
+-- Shared run definitions for P14 and P15 (rough draft; syntax not final)
+--
+-- Both patterns must use the same run test and the same last line, so that a
+-- run is in at most one of them. Change numbers here, never in one file only.
+--
+--   * run = speed >= 5.5 m/s, moving within 45 degrees of straight toward
+--     their goal, for at least 1 s; gaps up to 0.2 s are bridged. SkillCorner
+--     publishes no numbers, so these are placeholders
+--   * direction uses velocity(p) (as P18), not a separate heading: velocity.x
+--     >= speed * 0.7071 means within 45 degrees of +x (cos 45 = 0.7071)
+--   * two definitions on purpose:
+--       forward_run  strict: 45 degree limit and a 0.2 s bridge. Used by P14
+--                    and P15, which follow SkillCorner's "toward goal"
+--       run          looser: any forward movement (velocity.x > 0), no
+--                    bridging. Same numbers as the `run` in P18 (5.5 m/s,
+--                    1 s). It leaves out P18's "NOT has_ball(pl)": the ball
+--                    test belongs to the pattern, not to the movement
+--     Speed and duration are the same in both, and every frame that passes
+--     the forward_run test also passes the run test. But forward_run can
+--     bridge a 0.2 s gap, so one forward_run interval may be two separate
+--     runs. P18 still has its own copy of `run` and does not include
+--     this file, so the two copies can drift. If P18 later includes this
+--     file, its local DEFINE must go to avoid a name clash
+--   * speed is computed from positions (D-025), not taken from the provider
+--   * last defensive line = x of the R outfield player closest to their own
+--     goal (keeper dropped), measured frame by frame. Same meaning as P19's
+--     last_line
+--   * data note: who has the ball (team in possession, possession start and
+--     end) comes from events, and IDSSE event times are about 0.45 s late
+--     (docs/semantics.md, 1.7). So a run that really starts as we win the ball
+--     can look like it starts before our possession and be rejected. This
+--     affects the edges of a run, not the middle. The carrier itself comes
+--     from tracking, so it is not affected. Evaluation runs use offset 0
+
+DEFINE last_line(R, t) AS max(x OF players(R, t) WHERE NOT keeper);
+
+DEFINE forward_run(p) AS STATE
+  speed(p) >= 5.5 m/s AND velocity(p).x >= speed(p) * 0.7071
+  FOR >= 1s BRIDGE 0.2s;
+
+-- looser run, matches P18's movement test (without the ball clause)
+DEFINE run(p) AS STATE
+  speed(p) >= 5.5 m/s AND velocity(p).x > 0
+  FOR >= 1s;
