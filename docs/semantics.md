@@ -38,15 +38,15 @@ Period = { n : 1..4, start : Instant, end : Instant }
 
 Where each field comes from:
 
-| field | StatsBomb | Metrica |
-|---|---|---|
-| `id` | `match_id` | sample game number (1, 2, 3), prefixed `metrica-` |
-| `home`, `away` | `home_team`, `away_team` (id and name) | `Home`, `Away` (no names, anonymised) |
-| `periods` | `Half Start` / `Half End` events per `period` | first and last frame of each `Period` value in the tracking file |
-| `events` | events file, ordered by `index` | Metrica event file, if present (to verify once `data/` is restored) |
-| `frames360` | 360 file, joined on `event_uuid` = event `id`; empty if the match has no 360 data | none |
-| `tracking` | none | tracking files (home and away), joined on frame number |
-| `meta` | `match_date`, `competition`, `season`, `stadium`, ... | none (anonymised) |
+| field | StatsBomb | IDSSE | Metrica |
+|---|---|---|---|
+| `id` | `match_id` | `MatchId` (e.g. `DFL-MAT-J03WMX`) | sample game number (1, 2, 3), prefixed `metrica-` |
+| `home`, `away` | `home_team`, `away_team` (id and name) | match info `HomeTeamId` / `GuestTeamId` and names | `Home`, `Away` (no names, anonymised) |
+| `periods` | `Half Start` / `Half End` events per `period` | start from the `KickOff` event of each `GameSection` (1.7); end from the last tracked frame of the period (to verify) | first and last frame of each `Period` value in the tracking file |
+| `events` | events file, ordered by `index` | events file, sorted by time then `EventId` (1.7), `Delete` events applied | Metrica event file, if present (to verify once `data/` is restored) |
+| `frames360` | 360 file, joined on `event_uuid` = event `id`; empty if the match has no 360 data | none | none |
+| `tracking` | none | positions file, joined on frame number `N` | tracking files (home and away), joined on frame number |
+| `meta` | `match_date`, `competition`, `season`, `stadium`, ... | `MatchDay`, `Season`, `Host`, `PlannedKickoffTime`, pitch size (`PitchX`, `PitchY`) | none (anonymised) |
 
 **One query, one match (decided).** A query is evaluated on one match at a time. Running it on a set of matches returns the union of the per-match results, each tagged with its match id. No pattern variable can bind to things from two different matches.
 - Why: every corpus pattern happens inside one game (P01 is written `ON match M`). Possession, the game clock and "us" only make sense inside a match.
@@ -71,7 +71,7 @@ Where each field comes from:
 **StatsBomb and Metrica are never joined (fact, not a choice).** They never cover the same game. A pattern that needs both events and tracking (P04, P18, P21) can only run on a Metrica match with its own events.
 
 **[PROPOSED by Kieran, to be approved] Edits to 1.1 now that IDSSE and Metrica are both used (D-001, D-002 to D-007):**
-- `Match.source` is `statsbomb | idsse | metrica` (applied in the record above), and `tracking` comes from IDSSE or Metrica. The table above has no IDSSE column; IDSSE fields are given in 1.5, 1.6 and 1.7.
+- `Match.source` is `statsbomb | idsse | metrica` (applied in the record above), and `tracking` comes from IDSSE or Metrica. The table above now has an IDSSE column [PROPOSED review edit]; IDSSE fields are also given in 1.5, 1.6 and 1.7.
 - The "never joined" rule becomes: events and tracking join only within one source and one match. IDSSE ships its own synced events, and Metrica has its own event file (to verify), so P04, P18 and P21 run on either with its own events. StatsBomb is never mixed with tracking (D-007). [PROPOSED review edit]
 - IDSSE events lack Pressure, Carry, Ball Receipt and Dribble events, so those are derived from tracking on IDSSE (D-019).
 - Dead-ball stops inside a period do not break a pattern; only a period boundary does (D-005).
