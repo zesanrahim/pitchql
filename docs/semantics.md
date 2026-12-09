@@ -823,7 +823,7 @@ Template:
 
 ### D-043: Angles wrap (2.7)
 - **Decision:** an `Angle` is wrapped to -180deg to 180deg after `+` or `-`; `abs` gives 0deg to 180deg.
-- **Why / forced by:** `angle_from_straight_back` (P01, "forces a back-pass") compares angles near the wrap point.
+- **Why / forced by:** no corpus pattern needs it yet. Kept so that `angle_from_straight_back` and `45deg` (D-035) have a defined meaning when an angle is added or compared. To confirm with Kieran which pattern they were for.
 - **Rejected:** angles from 0deg to 360deg (350deg versus 10deg looks far apart).
 - **Status:** proposed by Kevin, to be approved.
 
