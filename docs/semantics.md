@@ -468,6 +468,7 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 - `+`, `-` and comparisons need the same type on both sides.
 - `Distance / Duration` is a `Speed`. `Speed * Duration` is a `Distance`. A measure divided by the same measure is a `Number`. A measure times or divided by a `Number` keeps its type.
 - `Instant - Instant` is a `Duration`, and needs both in the same period; across periods the result is none (a condition on it is false), because the period is data and not known before the query runs. `Instant + Duration` and `Instant - Duration` are `Instant`s.
+- An `Angle` is wrapped to the range -180deg to 180deg after every `+` or `-`, so 350deg and -10deg are the same angle (D-043). `abs` of an `Angle` is between 0deg and 180deg.
 
 ### 2.3 Truth, none and unknown
 
@@ -493,7 +494,8 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 | `x`, `y` inside `S WHERE ...` | a player position in `S` | `Distance` (same as `loc.x`, `loc.y`) |
 | `ball(t)` | `Instant` with a frame | `Location` of the ball in that frame |
 | `e.team` / `e.type` / `e.restart` | `Event` | `Role` / `EventType` / `RestartType` |
-| `e.player`, `e.recipient` | `Event` | `Player` |
+| `e.player`, `e.recipient` | `Event` | `Player` (can be none, 2.3) |
+| `p.team` | `Player` | `Role` |
 | `loc.x`, `loc.y` | `Location` | `Distance` (from the centre spot) |
 | `loc IN z` | `Location`, `Zone` | `Truth` |
 | `distance(a, b)` | two `Location`s | `Distance` |
@@ -543,9 +545,7 @@ The interval rows only give signatures. Their meaning is in 1.10, and spellings 
 
 None and unknown values are not errors (2.3), so they never appear in this table.
 
-**Angles:** an `Angle` is wrapped to the range -180deg to 180deg after every `+` or `-`, so 350deg and -10deg are the same angle (D-043). `abs` of an `Angle` is between 0deg and 180deg.
-
-**Still open in 2:** the meaning and final spelling of the interval operations (1.10, section 3).
+**Still open in 2:** the meaning and final spelling of the interval operations (1.10, section 3), and negation and repetition over intervals (1.10, section 4).
 
 ## 3. Abstract syntax
 
