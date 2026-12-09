@@ -8,11 +8,14 @@
 --     (rest-defence only exists in our possession)
 --   * the four players are our four deepest outfield players (keeper dropped)
 --     that are behind the ball (x < ball.x). If fewer than four are behind the
---     ball there is no shape. This ties "four players" to something countable
---     and keeps the shape apart from the 1-2-1 variant
+--     ball there is no shape. P08 uses a different bar (at least 15 m behind
+--     the ball); the two patterns are related, so review the thresholds together
 --   * "line of two": two players whose x differ by at most 4 m
 --   * "stagger": the two lines are 5 to 15 m apart in x (x only; a lateral
 --     stagger is not covered)
+--   * written with lowest(n, x OF ...) as in P21. The back line is the 2 lowest
+--     x values, the front line is the next 2. Ties between the 2nd and 3rd
+--     deepest are not handled
 --   * 360 frames have no player ids, so the test is over positions only
 --   * unseen players: if a deep player may be outside the visible area, the
 --     shape is unknown, not false (rule 1.5)
@@ -21,19 +24,20 @@
 --     event. A 360 frame is one instant, so duration cannot be required
 --   * tolerances are placeholders; review on hand-checked frames
 --
--- Needs from the language: ordering a player set and taking the n deepest,
--- dropping the keeper, filtering behind the ball, true/false/unknown over a
--- frame, "previous event of the same kind".
+-- Needs from the language: lowest(n, x OF ...), filtering behind the ball,
+-- true/false/unknown over a frame, prev(e, ...) (the mirror of P24's next(q),
+-- here with a filter).
 
-DEFINE behind_ball(e) = outfield(players(US, e.t)) WHERE x < ball.x;
-DEFINE back_line(e)   = deepest(behind_ball(e), 2);               -- 2 lowest x
-DEFINE front_line(e)  = next_deepest(behind_ball(e), 2);          -- the next 2
+DEFINE behind(e) AS players(US, e.t) WHERE NOT keeper AND x < ball.x;
+DEFINE back2(e)  AS lowest(2, x OF behind(e));
+DEFINE all4(e)   AS lowest(4, x OF behind(e));
+DEFINE third(e)  AS min(x OF behind(e) WHERE x > max(back2(e)));  -- 3rd deepest
 
-DEFINE box_2_2_at(e) =
-      count(behind_ball(e)) >= 4
-  AND abs(back_line(e).1.x  - back_line(e).2.x)  <= 4m
-  AND abs(front_line(e).1.x - front_line(e).2.x) <= 4m
-  AND mean(front_line(e).x) - mean(back_line(e).x) BETWEEN 5m AND 15m;
+DEFINE box_2_2_at(e) AS
+      count(behind(e)) >= 4
+  AND max(back2(e)) - min(back2(e)) <= 4m                         -- back line of two
+  AND max(all4(e)) - third(e) <= 4m                               -- front line of two
+  AND (third(e) + max(all4(e))) / 2 - mean(back2(e)) BETWEEN 5m AND 15m;  -- stagger
 
 PATTERN box_2_2 ON match M:
   e : event(team = US, type IN ControllingEvents)

@@ -9,18 +9,20 @@
 --   * run and last defensive line: defined in lib/runs.pql, shared with P15
 --   * the runner has not crossed the line when the run starts, and is beyond
 --     it at some frame of the run
---   * the runner is not the ball holder, and we hold the ball, throughout
+--   * our team has the ball throughout (has_ball, as P21 and P22), and the
+--     runner is not the carrier (D-038). While a pass is in flight the carrier
+--     is none, which counts as "not the runner"
 --   * one match per maximal run
 --
--- Needs from the language: maximal interval of a condition, minimum duration,
--- gap bridging, frame-wise line, holder.
+-- Needs from the language: a named STATE (as P18), maximal interval, minimum
+-- duration, gap bridging, frame-wise line, carrier.
 
-INCLUDE lib/runs.pql;   -- last_line(t), forward_run(p)
+INCLUDE lib/runs.pql;   -- last_line(R, t), forward_run(p)
 
 PATTERN run_in_behind ON match M:
   p : player(team = US);
   r : forward_run(p)
-  WHERE THROUGHOUT r: holder(t).team = US AND holder(t) != p
-    AND p.x(start(r)) <= last_line(start(r))
-    AND EXISTS t IN r: p.x(t) > last_line(t)
+  WHERE THROUGHOUT r: has_ball(US) AND carrier(t) != p
+    AND p.x(r.start) <= last_line(OPP, r.start)
+    AND EXISTS t IN r: p.x(t) > last_line(OPP, t)
   RETURN r;

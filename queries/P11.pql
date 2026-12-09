@@ -14,14 +14,15 @@
 --   * starts: the location of the first event of the possession
 --   * ends: the location of the last event, in OwnHalf@OPP
 --   * at most 3 passes by OPP inside the possession (upper bound)
---   * open play: the possession did not start from a set piece
+--   * open play: the first event has restart = open_play
 --
--- Needs from the language: possession as a variable, upper bound on a count,
--- zones seen from the other team's side.
+-- Needs from the language: possession as a value (as P03, P08), upper bound on
+-- a count, zones seen from the other team's side.
 
 PATTERN pressed_sequence ON match M:
-  q : possession(team = OPP, start_restart = open_play)
-  WHERE first(q).location IN DefThird@OPP
-    AND count(pass(team = OPP) IN q) <= 3
-    AND last(q).location  IN OwnHalf@OPP
-  RETURN interval(q);
+  s : possession(team = OPP)
+  WHERE s.first.restart = open_play
+    AND s.first.location IN DefThird@OPP
+    AND count(e IN s WHERE e.team = OPP AND e.type = Pass) <= 3
+    AND s.last.location  IN OwnHalf@OPP
+  RETURN s;

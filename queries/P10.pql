@@ -7,19 +7,23 @@
 -- Choices:
 --   * "sequence" = one of our possessions as defined in 1.8 (it is not Opta's
 --     own definition: a dead-ball stop does not end it here)
---   * open play: the possession did not start from a set piece
+--   * open play: the first event of the possession has restart = open_play
+--     (same possession-as-a-value form as P03 and P08)
 --   * 10+ passes by us inside that possession; they need not be consecutive
 --   * "touch" = any pass, cross, shot, carry, receipt or dribble by us
+--     (IDSSE has no carry, receipt or dribble events; they would be derived
+--     from tracking, D-019, or the touch test is unknown)
 --   * "end in a shot": the last event of the possession is our shot
 --   * opposition's box: Box@US (placeholder numbers, 1.9)
 --   * one match per possession; the clip is the whole possession
 --
--- Needs from the language: possession as a variable, repetition count inside
--- a scope, either-or end condition, a touch macro.
+-- Needs from the language: possession as a value, counting events inside it,
+-- either-or end condition, a Touch set of event types.
 
 PATTERN build_up_attack ON match M:
-  q : possession(team = US, start_restart = open_play)
-  WHERE count(pass(team = US) IN q) >= 10
-    AND ( last(q).type = Shot
-          OR EXISTS t IN touches(US) IN q WHERE t.location IN Box@US )
-  RETURN interval(q);
+  s : possession(team = US)
+  WHERE s.first.restart = open_play
+    AND count(e IN s WHERE e.team = US AND e.type = Pass) >= 10
+    AND ( s.last.type = Shot
+          OR ANY e IN s: (e.team = US AND e.type IN Touch AND e.location IN Box@US) )
+  RETURN s;

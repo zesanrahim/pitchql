@@ -13,12 +13,15 @@
 --     (Centre@US AND AttThird@US). Players outside the visible area give
 --     unknown, not false (1.5)
 --   * three outcomes, any one is enough:
---       mistake: the kick is not completed and we regain within 3 s
---       trap:    the kick is completed to a wide spot (Wide, |y| >= 20.16 m,
---                from lib/zones.pql) and we regain in Wide within 8 s
+--       mistake: the kick fails (outcome = failed) and we regain within 3 s
+--       trap:    the kick succeeds to a wide spot (Wide, |y| >= 20.16 m, from
+--                lib/zones.pql) and we regain in Wide within 8 s
 --       long:    the kick travels 40 m or more. Loose: this branch does not
 --                look at the press, so any long goal kick matches it. It
 --                follows the sentence; expect many matches and review it
+--   * outcome uses the shared values succeeded / failed (D-020). On StatsBomb
+--     an empty pass outcome means succeeded, so the loader must map it
+--   * each regain must come after the kick (AFTER k)
 --   * regain: recovery, interception or won tackle by us (same macro as P01)
 --   * numbers are placeholders; the page gives none
 --
@@ -29,14 +32,14 @@ INCLUDE lib/zones.pql;   -- Wide
 
 PATTERN goal_kick_press ON match M:
   k : pass(team = OPP, restart = goal_kick)
-  WHERE count(outfield(players(US, k.t)) WHERE location IN (Centre@US AND AttThird@US)) >= 3
-    AND (   ( k.outcome != Complete
-              AND EXISTS r : regain(team = US)
+  WHERE count(players(US, k.t) WHERE NOT keeper AND loc IN (Centre@US AND AttThird@US)) >= 3
+    AND (   ( k.outcome = failed
+              AND EXISTS r : regain(team = US) AFTER k
                   WHERE gameclock(r) - gameclock(k) <= 3s )
-         OR ( k.outcome = Complete
+         OR ( k.outcome = succeeded
               AND k.end_location IN Wide
-              AND EXISTS r : regain(team = US)
+              AND EXISTS r : regain(team = US) AFTER k
                   WHERE r.location IN Wide
                     AND gameclock(r) - gameclock(k) <= 8s )
-         OR dist(k.location, k.end_location) >= 40m )
+         OR distance(k.location, k.end_location) >= 40m )
   RETURN clip(k.t - 1s, k.t + 10s);

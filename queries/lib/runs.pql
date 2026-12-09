@@ -6,15 +6,18 @@
 --   * run = speed >= 5 m/s, heading within 45 degrees of straight toward their
 --     goal, for at least 1 s; gaps up to 0.2 s are bridged. SkillCorner
 --     publishes no numbers, so these are placeholders
+--   * P18 (third-man run) defines its own run: 5.5 m/s, only velocity.x > 0,
+--     no bridging. The team should agree one definition (open)
 --   * speed is computed from positions (D-025), not taken from the provider
---   * last defensive line = x of the OPP outfield player closest to their own
---     goal (keeper dropped), measured frame by frame
---   * data note: holder(t) comes from events. IDSSE event times lag tracking by
---     about 0.45 s (docs/semantics.md, 1.7), so "the runner is not the holder"
---     can be wrong right around a pass. Evaluation runs use offset 0
+--   * last defensive line = x of the R outfield player closest to their own
+--     goal (keeper dropped), measured frame by frame. Same meaning as P19's
+--     last_line
+--   * data note: who has the ball comes from events. IDSSE event times lag
+--     tracking by about 0.45 s (docs/semantics.md, 1.7), so conditions on the
+--     carrier can be wrong right around a pass. Evaluation runs use offset 0
 
-DEFINE last_line(t) = max_x(outfield(players(OPP, t)));
-DEFINE forward_run(p) =
-  maximal INTERVAL WHERE speed(p) >= 5 m/s
-                     AND heading(p) WITHIN 45deg OF +x
-    FOR AT LEAST 1s BRIDGE 0.2s;
+DEFINE last_line(R, t) AS max(x OF players(R, t) WHERE NOT keeper);
+
+DEFINE forward_run(p) AS STATE
+  speed(p) >= 5 m/s AND heading(p) WITHIN 45deg OF +x
+  FOR >= 1s BRIDGE 0.2s;

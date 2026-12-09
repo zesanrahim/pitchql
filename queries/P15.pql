@@ -9,9 +9,11 @@
 -- Choices:
 --   * same run test and same last line as P14, from lib/runs.pql (on purpose)
 --   * "originating ahead of the player in possession": at the start of the run
---     the runner's x is greater than the holder's x. Checked once, at the start
---   * the holder can change during the run: we only require that our team
---     holds the ball throughout, and the runner is never the holder
+--     the runner's x is greater than the carrier's x. Checked once, at the
+--     start. If nobody is the carrier at that instant (ball in flight), the
+--     condition is false, so no match; review whether to use the last carrier
+--   * the carrier can change during the run: we only require that our team has
+--     the ball throughout, and the runner is never the carrier
 --   * "not going beyond the last line": THROUGHOUT the run, runner x <= line
 --   * P14 needs some frame beyond the line, P15 needs none, so a run is in at
 --     most one of them. A run that starts already beyond the line is in neither
@@ -19,12 +21,12 @@
 -- Needs from the language: THROUGHOUT (negation over an interval), same macros
 -- as P14.
 
-INCLUDE lib/runs.pql;   -- last_line(t), forward_run(p)
+INCLUDE lib/runs.pql;   -- last_line(R, t), forward_run(p)
 
 PATTERN run_ahead_of_ball ON match M:
   p : player(team = US);
   r : forward_run(p)
-  WHERE THROUGHOUT r: holder(t).team = US AND holder(t) != p
-    AND p.x(start(r)) > holder(start(r)).x
-    AND THROUGHOUT r: p.x(t) <= last_line(t)
+  WHERE THROUGHOUT r: has_ball(US) AND carrier(t) != p
+    AND p.x(r.start) > carrier(r.start).x
+    AND THROUGHOUT r: p.x(t) <= last_line(OPP, t)
   RETURN r;

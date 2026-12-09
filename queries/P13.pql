@@ -15,13 +15,13 @@
 --     corner put straight back in still counts, as Opta says
 --   * both numbers (10 s, 3 s) are placeholders
 --
--- Needs from the language: restart field, negation over an interval of
--- events (no opposing possession of 3 s in between), time difference.
+-- Needs from the language: restart field, negation over possessions (none by
+-- the opponent of 3 s or more in between), time difference.
 
 PATTERN set_piece_attempt ON match M:
   r : event(team = US, restart IN {corner, free_kick, penalty, throw_in});
   s : shot(team = US, AFTER_OR_SAME r)
   WHERE gameclock(s) - gameclock(r) <= 10s
-    AND NOT EXISTS q : possession(team = OPP, duration >= 3s)
-            WHERE q OVERLAPS (r.t, s.t)
+    AND NOT EXISTS q : possession(team = OPP)
+            WHERE q.end - q.start >= 3s AND q.start <= s.t AND q.end >= r.t
   RETURN clip(r.t, s.t + 2s);
