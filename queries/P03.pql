@@ -1,0 +1,26 @@
+-- P03 counterattack (rough draft; syntax not final)
+--
+-- Source: "The possession started with an open play turnover outside the
+-- counter-attacking team's final third. The possession was at least 75% direct
+-- towards goal (as measured by our possession chain metrics). The
+-- counterattack travelled at least 18 yards towards goal."
+--
+-- Choices:
+--   * turnover and open play: as in P02, but we win the ball
+--   * outside the final third: the turnover is not in AttThird@US
+--   * direct: metres gained towards their goal line / total metres the ball
+--     travelled (passes, carries, shots), at least 75%
+--   * measured over the whole possession, from the turnover to its end
+--   * "18 yards" is 18 units of StatsBomb's 120-long grid: 15.75 m (as in P07)
+--   * no time limit
+--
+-- Needs from the language: a turnover definition, a possession as a value,
+-- summing distance over its events, arithmetic.
+
+PATTERN counterattack ON match M:
+  t : turnover(to = US, restart = open_play);
+  s : possession(t)
+  WHERE NOT t.location IN AttThird@US
+    AND forward_gain(s) / ball_travel(s) >= 0.75
+    AND forward_gain(s) >= 15.75m
+  RETURN s;

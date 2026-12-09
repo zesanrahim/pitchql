@@ -1,0 +1,25 @@
+-- P20 shot assist (rough draft; syntax not final)
+--
+-- Source: StatsBomb pass attribute shot_assist: "Added if the pass was an
+-- assist to a shot (that did not score a goal)."
+--
+-- Choices:
+--   * a completed pass by us, then a shot by its recipient
+--   * "directly": between the pass and the shot, no controlling event
+--     (pass, carry by another player, shot, recovery, restart) by anyone other
+--     than the recipient; the recipient's own receipt, carry and dribble are
+--     allowed, and so is an opponent's pressure
+--   * one possession; no time or touch limit (the spec gives none)
+--   * not a goal: shot outcome is not Goal
+--   * scored against pass.shot_assist and the shot's key_pass_id; the query
+--     must not read either
+--
+-- Needs from the language: the recipient of a pass as the player of a later
+-- event, negation between two steps, a "controlling event" class (1.8),
+-- scoping by possession.
+
+PATTERN shot_assist ON match M WITHIN POSSESSION:
+  p : pass(team = US, outcome = succeeded);
+  s : shot(team = US, player = p.recipient, outcome != goal)
+  WHERE NOT EXISTS x : controlling(player != p.recipient) BETWEEN p AND s
+  RETURN clip(p.t - 3s, s.t + 2s);
