@@ -271,6 +271,7 @@ Source systems:
 | StatsBomb events and 360 | abstract 120 x 80 grid | corner | per team: each team's events are written as if it attacks toward x = 120 (checked: both goalkeepers sit at x of about 10 in every period) |
 | IDSSE events | metres, 105 x 68 | corner | absolute (check against `KickOff` `TeamLeft`/`TeamRight` per period) |
 | IDSSE tracking | metres, 105 x 68 | centre spot | absolute |
+| Metrica tracking | normalised 0 to 1 on both axes | top-left corner, y down (to verify on `data/`) | absolute (to verify) |
 
 **Canonical system (decided):** metres, origin at the centre spot, x from -52.5 to +52.5, y from -34 to +34.
 
@@ -278,6 +279,7 @@ Conversions into canonical (before any direction handling):
 - StatsBomb: `x_m = (x - 60) * 105 / 120`, `y_m = (40 - y) * 68 / 80` (y flipped, see below)
 - IDSSE events: `x_m = x - 52.5`, `y_m = y - 34` (no flip, verified below)
 - IDSSE tracking: none (no flip, verified below)
+- Metrica tracking (proposed, to verify): `x_m = (x - 0.5) * 105`, `y_m = (0.5 - y) * 68` (y flipped, so +y is the attacker's left when attacking +x). The data has no pitch size, so 105 x 68 is assumed. Direction is absolute, so Metrica needs mirroring by period and team, like IDSSE.
 
 **+y is the attacker's left (decided).** Reason: the number matches the word, so "on the left side" is `y > 0`. Rejected: StatsBomb's raw convention, where +y is the attacker's right.
 
@@ -453,7 +455,7 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 
 | group | types |
 |---|---|
-| things | `Event`, `Player`, `PlayerSet` (1.11), `Possession` (1.8) |
+| things | `Event`, `Player`, `PlayerSet` (1.11), `Possession` (1.8), `Frame` (1.5) |
 | place | `Location`, `Zone` (1.9) |
 | time | `Instant`, `Interval` (1.10) |
 | measures | `Number`, `Distance`, `Duration`, `Speed`, `Angle` |
@@ -465,13 +467,14 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 - A literal carries its unit: `15m`, `8s`, `2 m/s`, `45deg`, `0.75`.
 - `+`, `-` and comparisons need the same type on both sides.
 - `Distance / Duration` is a `Speed`. `Speed * Duration` is a `Distance`. A measure divided by the same measure is a `Number`. A measure times or divided by a `Number` keeps its type.
-- `Instant - Instant` is a `Duration`, and needs both in the same period. `Instant + Duration` and `Instant - Duration` are `Instant`s.
+- `Instant - Instant` is a `Duration`, and needs both in the same period; across periods the result is none (a condition on it is false), because the period is data and not known before the query runs. `Instant + Duration` and `Instant - Duration` are `Instant`s.
 
 ### 2.3 Truth, none and unknown
 
 - A condition has type `Truth`: true, false or unknown. `AND`, `OR` and `NOT` are three-valued (D-027).
 - A field that does not apply is **none**: a condition on it is false. A field the source should have but does not is **unknown**: a condition on it is unknown (D-022).
 - A count over a `PlayerSet` with unseen players is a range of `Number`s. A comparison with a range is true if it holds for every value in it, false if for none, unknown otherwise (D-027).
+- Arithmetic on a range works value by value and gives a range (`count(S) + 1` is a range). `max`, `min` and `mean` of a range-valued measure follow the same rule. Only a comparison turns a range back into a `Truth`.
 
 ### 2.4 Repeated steps are lists (D-036)
 
@@ -485,7 +488,9 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 | operation | takes | gives |
 |---|---|---|
 | `e.location`, `e.end_location` | `Event` | `Location` |
-| `e.t` | `Event` | `Instant` |
+| `e.t`, `gameclock(e)` | `Event` | `Instant` (the two spellings are the same; the game clock, 1.7) |
+| `x`, `y` inside `S WHERE ...` | a player position in `S` | `Distance` (same as `loc.x`, `loc.y`) |
+| `ball(t)` | `Instant` with a frame | `Location` of the ball in that frame |
 | `e.team` / `e.type` / `e.restart` | `Event` | `Role` / `EventType` / `RestartType` |
 | `e.player`, `e.recipient` | `Event` | `Player` |
 | `loc.x`, `loc.y` | `Location` | `Distance` (from the centre spot) |
@@ -503,10 +508,17 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 | `abs(m)` | any measure | same type |
 | `carrier(t)` | `Instant` with a tracking frame | `Player`, or none |
 | `opposite(z)` | a side zone (`Left`, `Right`) | the other side `Zone` |
+| `t IN i` | `Instant`, `Interval` | `Truth` |
+| `throughout(c, i)` | a frame condition, `Interval` | `Truth` |
+| `meets(i, j)` | two `Interval`s | `Truth` |
+| `for_at_least(L, d)` | `List<Interval>`, `Duration` | `List<Interval>` |
+| `bridge(L, d)` | `List<Interval>`, `Duration` (largest gap) | `List<Interval>` |
+
+The interval rows only give signatures. Their meaning is in 1.10, and spellings are fixed in section 3. In the press-trap, "at least three players ahead of the ball" at the regain is `count(players(US, r.t) WHERE x > ball(r.t).x) >= 3`.
 
 `turnover` and `regain` are named event tests, defined in section 3.
 
-**The player with the ball (D-038).** `carrier(t)` is the nearest player of the team in possession (1.8), if within 2 m of the ball. Otherwise it is none (for example while a pass is travelling).
+**The player with the ball (D-038).** `carrier(t)` is the nearest player of the team in possession (1.8), if within `carrier_radius` of the ball (a named constant, default 2 m). Otherwise it is none (for example while a pass is travelling).
 
 **Side variables (D-039).** `FOR s IN {Left, Right}` runs the pattern once for each value; `s` is a `Zone` and `opposite(s)` is the other one.
 
@@ -771,10 +783,10 @@ Template:
 - **Status:** proposed by Kieran, to be approved.
 
 ### D-038: The player with the ball in a tracking frame (2.5)
-- **Decision:** the nearest player of the team in possession, if within 2 m of the ball; otherwise none.
+- **Decision:** the nearest player of the team in possession, if within `carrier_radius` of the ball; otherwise none.
 - **Why / forced by:** P05 ("engage with an opponent who has the ball").
 - **Rejected:** nearest player of either team (a close defender could count, and it could disagree with possession).
-- **Status:** proposed by Kieran, to be approved. The 2 m is our number.
+- **Status:** proposed by Kieran, to be approved. `carrier_radius` defaults to 2 m, which is our number.
 
 ### D-039: A side variable runs a pattern for each side (2.5)
 - **Decision:** `FOR s IN {Left, Right}` with `opposite(s)`.
