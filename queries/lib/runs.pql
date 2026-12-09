@@ -8,10 +8,19 @@
 --     publishes no numbers, so these are placeholders
 --   * direction uses velocity(p) (as P18), not a separate heading: velocity.x
 --     >= speed * 0.7071 means within 45 degrees of +x (cos 45 = 0.7071)
---   * speed and duration match P18 (third-man run: 5.5 m/s, 1 s). Still
---     different from P18: P18 only needs velocity.x > 0 (any forward-facing
---     direction) and has no bridging, while this adds the 45 degree limit and
---     a 0.2 s bridge. Kept on purpose (agreed for P14 and P15)
+--   * two definitions on purpose:
+--       forward_run  strict: 45 degree limit and a 0.2 s bridge. Used by P14
+--                    and P15, which follow SkillCorner's "toward goal"
+--       run          looser: any forward movement (velocity.x > 0), no
+--                    bridging. Same numbers as the `run` in P18 (5.5 m/s,
+--                    1 s). It leaves out P18's "NOT has_ball(pl)": the ball
+--                    test belongs to the pattern, not to the movement
+--     Speed and duration are the same in both, and every frame that passes
+--     the forward_run test also passes the run test. But forward_run can
+--     bridge a 0.2 s gap, so one forward_run interval may be two separate
+--     runs. P18 still has its own copy of `run` and does not include
+--     this file, so the two copies can drift. If P18 later includes this
+--     file, its local DEFINE must go to avoid a name clash
 --   * speed is computed from positions (D-025), not taken from the provider
 --   * last defensive line = x of the R outfield player closest to their own
 --     goal (keeper dropped), measured frame by frame. Same meaning as P19's
@@ -28,3 +37,8 @@ DEFINE last_line(R, t) AS max(x OF players(R, t) WHERE NOT keeper);
 DEFINE forward_run(p) AS STATE
   speed(p) >= 5.5 m/s AND velocity(p).x >= speed(p) * 0.7071
   FOR >= 1s BRIDGE 0.2s;
+
+-- looser run, matches P18's movement test (without the ball clause)
+DEFINE run(p) AS STATE
+  speed(p) >= 5.5 m/s AND velocity(p).x > 0
+  FOR >= 1s;
