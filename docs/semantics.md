@@ -536,6 +536,8 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 
 The interval rows only give signatures. Their meaning is in 1.10, and spellings are fixed in section 3. In the press-trap, "at least three players ahead of the ball" at the regain is `count(players(US, r.t) WHERE x > ball(r.t).x) >= 3`.
 
+**The frame at an instant.** `ball(t)` and `players(R, t)` read the frame at `t`. On tracking data that is the last frame at or before `t` (1.7). On StatsBomb 360 data a frame belongs to an event, so `e.t` stands for the 360 frame attached to `e` (`frames360`, 1.1). An instant with no frame, such as `e.t + 2s` on 360 data or an event with no 360 frame, gives unknown for any condition that reads it.
+
 `turnover` and `regain` are named event tests, defined in section 3.
 
 **The player with the ball (D-038).** `carrier(t)` is the nearest player of the team in possession (1.8), if within `carrier_radius` of the ball (a named constant, default 2 m). Otherwise it is none (for example while a pass is travelling).
