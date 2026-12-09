@@ -1,0 +1,27 @@
+-- P08 rest-defence (rough draft; syntax not final)
+--
+-- Source: "Restfeldsicherung translates to having players positioned in deeper
+-- areas of the field when in possession with the means of controlling defensive
+-- spaces in case of an opposition counterattack."
+--
+-- Choices (the goalkeeper is never counted as a player):
+--   * back: at least 15 m behind the ball, goal to goal
+--   * at least 3 players are back
+--   * only judged while we have the ball in their half
+--   * must hold at every one of our events there, through one possession
+--   * possessions that never reach their half are not matches
+--
+-- Limitations: 15 m and 3 players are our numbers; there is no provider label.
+-- Players held back are often off camera in 360 frames, so many results will be
+-- unknown.
+--
+-- Needs from the language: a possession as a value, "for all events in it that
+-- meet a condition" (and at least one does), counting players relative to the
+-- ball, true / false / unknown.
+
+PATTERN rest_defence ON match M:
+  s : possession(team = US)
+  WHERE EXISTS e IN s: (e.team = US AND e.location IN OppHalf@US)
+    AND ALL e IN s WHERE (e.team = US AND e.location IN OppHalf@US):
+          count(players(US, e.t) WHERE x <= ball.x - 15m) >= 3
+  RETURN s;

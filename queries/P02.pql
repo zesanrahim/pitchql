@@ -1,0 +1,22 @@
+-- P02 counterpress (rough draft; syntax not final)
+--
+-- Source: "Pressing actions within 5 seconds of an open play turnover."
+--
+-- Choices:
+--   * turnover: the other team takes possession (1.8)
+--   * open play: their first action in that possession is not a restart
+--   * pressing action: our pressure, tackle or duel, interception (including one
+--     made by passing the ball first time), block, foul or being dribbled past
+--   * 5 s: game clock, from the turnover (their first action in the new
+--     possession)
+--   * every pressing action in the window is its own match, because
+--     StatsBomb's counterpress flag is per event
+--
+-- Needs from the language: a turnover definition, "any of these types", time
+-- difference. Added block, interception and dribbled past to 1.4.
+
+PATTERN counterpress ON match M:
+  t : turnover(from = US, restart = open_play);
+  a : event(team = US, type IN {Pressure, Duel, Interception, Block, Foul, DribbledPast})
+  WHERE gameclock(a) - gameclock(t) <= 5s
+  RETURN a;

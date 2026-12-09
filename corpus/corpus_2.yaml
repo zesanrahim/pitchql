@@ -152,9 +152,9 @@ patterns:  # 32 patterns
       retrieved: "2026-11-16"
     verbatim: "The event was part of the passage of play following a corner."
     paraphrase: >-
-      Any event in the attacking passage of play that starts from a corner
+      Any event in the passage of play that starts from a corner
       kick.
-    concept: "attack from a corner"
+    concept: "possession from a corner"
     constructs: [event_predicate, sequence, possession_scope, interval_predicate]
     data_model: "events"
     split: "design"
@@ -883,8 +883,8 @@ patterns:  # 32 patterns
       retrieved: "2026-11-17"
     verbatim: "The event was part of the passage of play following a free-kick."
     paraphrase: >-
-      Any event in the attacking passage of play that starts from a free kick.
-    concept: "attack from a free kick"
+      Any event in the passage of play that starts from a free kick.
+    concept: "possession from a free kick"
     constructs: [event_predicate, sequence, possession_scope, interval_predicate]
     data_model: "events"
     split: "design"
