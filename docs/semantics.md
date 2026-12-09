@@ -162,6 +162,11 @@ Where each part comes from:
 - Rejected: a fixed set of eleven per team. It would be wrong after every red card.
 
 **Lineup changes take effect at their place in the event order (proposed).** A substitution, temporary exit or red card changes `players(R, ·)` from the next event in the total order (section 4), not from its timestamp. So if a `Substitution` and a pass share a timestamp, the substitute is on the pitch for the pass only if the pass comes after the substitution in StatsBomb's `index` order. A tracking frame sees every change from events at an earlier or equal time.
+- **[PROPOSED review edit] Two clocks for who is on the pitch: the event's place in the order, and the frame's time.** An event evaluating `players(R, ·)` uses its own place in the order, even though it reads positions from the frame it sees (1.7). That frame is the last one at or before the event's `t`, and by the rule above it already includes any substitution tied at that `t`, whatever its place in the order. So the two can differ on a tie. The event wins: the set of players on the pitch is the one from the order, and the frame only supplies positions.
+  - A player listed in the frame but not on the pitch at the event's place in the order (a substitute tied after the pass) is ignored.
+  - A player on the pitch at the event's place in the order but not yet in the frame (a substitute tied before the pass, or between two frames) is counted with `loc` unknown, as in 1.5. This keeps `unseen` from going negative.
+  - A state condition with no event (a run over frames, 1.10) has no place in the order, so for frame `k` it uses the frame's time: every change from events with `t <= t_k`.
+  - A 360 frame belongs to its own event, so the two always agree.
 - Why: two events can share a timestamp, and the answer must not depend on how ties happen to be broken. In practice substitutions happen while the ball is out of play, so such ties should be rare.
 - Depends on: the total-order rule (open question above).
 - **[PROPOSED by Kieran, to be approved]** Adopted as written (D-016). The total-order rule it depends on is now proposed in 1.7 as (`period`, `t`, `seq`). The last sentence ("a tracking frame sees every change from events at an earlier or equal time") is now backed by the event-to-frame rule in 1.7: frame `k` sees every event with `t <= t_k`.
@@ -642,8 +647,8 @@ Template:
 ### D-016: Lineup changes take effect at their place in the event order (1.3)
 - **Decision:** a substitution, temporary exit or red card applies from the next event in the total order (1.7: period, t, seq), not from its timestamp. If a substitution and a pass share a timestamp, the substitute counts for the pass only if the pass comes later in the order.
 - **Why:** tied timestamps must not give ambiguous answers. Ties should be rare (substitutions happen while the ball is dead).
-- **Rejected:** applying the change at its timestamp (ambiguous on ties).
-- **Frames:** a tracking frame sees every change from events at an earlier or equal time (event-to-frame rule in 1.7).
+- **Rejected:** applying the change at its timestamp (ambiguous on ties); letting the frame decide who is on the pitch for an event (the answer would then depend on the tie order and could give a negative `unseen`).
+- **Frames:** a tracking frame sees every change from events at an earlier or equal time (event-to-frame rule in 1.7). [PROPOSED review edit] An event still uses its own place in the order for who is on the pitch; the frame only gives positions. Listed players not on the pitch at that place are ignored, and players on the pitch but absent from the frame get an unknown position (1.3). A state condition with no event uses the frame's time.
 - **Status:** agreed Kieran (Kevin marked it "proposed"); team not yet confirmed.
 
 ### D-017: On-pitch status per source (1.3)
