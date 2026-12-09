@@ -459,7 +459,7 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 | place | `Location`, `Zone` (1.9) |
 | time | `Instant`, `Interval` (1.10) |
 | measures | `Number`, `Distance`, `Duration`, `Speed`, `Angle` |
-| other | `Truth`, `Role` (`US`, `OPP`), `EventType`, `RestartType` |
+| other | `Truth`, `Role` (`US`, `OPP`), `Side` (`Left`, `Right`), `EventType`, `RestartType` |
 | collections | `List<T>`, e.g. the events matched by a repeated step |
 
 ### 2.2 Units (D-035)
@@ -508,7 +508,7 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 | `forward_gain(s)`, `ball_travel(s)` | `Possession` | `Distance` |
 | `abs(m)` | any measure | same type |
 | `carrier(t)` | `Instant` with a tracking frame | `Player`, or none |
-| `opposite(z)` | a side zone (`Left`, `Right`) | the other side `Zone` |
+| `opposite(s)` | `Side` | the other `Side` |
 | `t IN i` | `Instant`, `Interval` | `Truth` |
 | `throughout(c, i)` | a frame condition, `Interval` | `Truth` |
 | `meets(i, j)` | two `Interval`s | `Truth` |
@@ -521,7 +521,7 @@ The interval rows only give signatures. Their meaning is in 1.10, and spellings 
 
 **The player with the ball (D-038).** `carrier(t)` is the nearest player of the team in possession (1.8), if within `carrier_radius` of the ball (a named constant, default 2 m). Otherwise it is none (for example while a pass is travelling).
 
-**Side variables (D-039).** `FOR s IN {Left, Right}` runs the pattern once for each value; `s` is a `Zone` and `opposite(s)` is the other one.
+**Side variables (D-039).** `FOR s IN {Left, Right}` runs the pattern once for each value; `s` is a `Side` and `opposite(s)` is the other one. A `Side` can be used wherever a `Zone` is expected: it means the lateral third of that name (1.9), in the `US` view unless written `@OPP`.
 
 ### 2.6 Helpers and states (D-037)
 
@@ -536,6 +536,7 @@ The interval rows only give signatures. Their meaning is in 1.10, and spellings 
 | `distance(a, b) <= 8s` | a `Distance` is not a `Duration` |
 | `b.location IN OppHalf` where `b` is repeated | `b` is a list |
 | `r.t - b.t <= 8` | `8` has no unit |
+| `opposite(OppHalf)` | `OppHalf` is a `Zone`, not a `Side` |
 
 **Still open in 2:** the full list of interval operations (1.10).
 
@@ -790,7 +791,7 @@ Template:
 - **Status:** proposed by Kieran, to be approved. `carrier_radius` defaults to 2 m, which is our number.
 
 ### D-039: A side variable runs a pattern for each side (2.5)
-- **Decision:** `FOR s IN {Left, Right}` with `opposite(s)`.
+- **Decision:** `FOR s IN {Left, Right}` with `opposite(s)`. `s` has its own type, `Side`, which can stand in for a `Zone`.
 - **Why / forced by:** P04 (side to side and back, starting on either side).
 - **Rejected:** writing the pattern twice with `OR`.
 - **Status:** proposed by Kieran, to be approved.
