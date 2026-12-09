@@ -24,6 +24,11 @@
 --   * each regain must come after the kick (AFTER k)
 --   * regain: recovery, interception or won tackle by us (same macro as P01)
 --   * numbers are placeholders; the page gives none
+--   * 360 limit (checked on StatsBomb match 3795506): 13 of 21 goal kicks have
+--     no frame, and the 8 with one list only 1 to 11 players. Result of the
+--     setup test: 1 true, 7 unknown, 0 false. On StatsBomb 360 most goal kicks
+--     come out unknown. Evaluate it on IDSSE tracking, where every player is
+--     visible
 --
 -- Needs from the language: restart = goal_kick, 360 set quantifier, an
 -- either-or over three outcomes, distance between two locations.

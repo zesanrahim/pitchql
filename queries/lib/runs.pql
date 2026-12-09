@@ -3,21 +3,28 @@
 -- Both patterns must use the same run test and the same last line, so that a
 -- run is in at most one of them. Change numbers here, never in one file only.
 --
---   * run = speed >= 5 m/s, heading within 45 degrees of straight toward their
---     goal, for at least 1 s; gaps up to 0.2 s are bridged. SkillCorner
+--   * run = speed >= 5.5 m/s, moving within 45 degrees of straight toward
+--     their goal, for at least 1 s; gaps up to 0.2 s are bridged. SkillCorner
 --     publishes no numbers, so these are placeholders
---   * P18 (third-man run) defines its own run: 5.5 m/s, only velocity.x > 0,
---     no bridging. The team should agree one definition (open)
+--   * direction uses velocity(p) (as P18), not a separate heading: velocity.x
+--     >= speed * 0.7071 means within 45 degrees of +x (cos 45 = 0.7071)
+--   * speed and duration match P18 (third-man run: 5.5 m/s, 1 s). Still
+--     different from P18: P18 only needs velocity.x > 0 (any forward-facing
+--     direction) and has no bridging, while this adds the 45 degree limit and
+--     a 0.2 s bridge. Kept on purpose (agreed for P14 and P15)
 --   * speed is computed from positions (D-025), not taken from the provider
 --   * last defensive line = x of the R outfield player closest to their own
 --     goal (keeper dropped), measured frame by frame. Same meaning as P19's
 --     last_line
---   * data note: who has the ball comes from events. IDSSE event times lag
---     tracking by about 0.45 s (docs/semantics.md, 1.7), so conditions on the
---     carrier can be wrong right around a pass. Evaluation runs use offset 0
+--   * data note: who has the ball (team in possession, possession start and
+--     end) comes from events, and IDSSE event times are about 0.45 s late
+--     (docs/semantics.md, 1.7). So a run that really starts as we win the ball
+--     can look like it starts before our possession and be rejected. This
+--     affects the edges of a run, not the middle. The carrier itself comes
+--     from tracking, so it is not affected. Evaluation runs use offset 0
 
 DEFINE last_line(R, t) AS max(x OF players(R, t) WHERE NOT keeper);
 
 DEFINE forward_run(p) AS STATE
-  speed(p) >= 5 m/s AND heading(p) WITHIN 45deg OF +x
+  speed(p) >= 5.5 m/s AND velocity(p).x >= speed(p) * 0.7071
   FOR >= 1s BRIDGE 0.2s;

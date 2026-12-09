@@ -23,6 +23,11 @@
 --     did not already match, so one steady shape gives one match, not one per
 --     event. A 360 frame is one instant, so duration cannot be required
 --   * tolerances are placeholders; review on hand-checked frames
+--   * 360 limit (checked on StatsBomb match 3795506): the area behind the ball
+--     is almost never fully inside the visible area, so a hidden player could
+--     always be deeper. Of 2,394 framed events, 345 were false, 2,049 unknown
+--     and none definite. On StatsBomb 360 this query cannot give a definite
+--     true. Evaluate it on IDSSE tracking, where every player is visible
 --
 -- Needs from the language: lowest(n, x OF ...), filtering behind the ball,
 -- true/false/unknown over a frame, prev(e, ...) (the mirror of P24's next(q),
