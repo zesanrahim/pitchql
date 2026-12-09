@@ -459,7 +459,7 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 | place | `Location`, `Zone` (1.9) |
 | time | `Instant`, `Interval` (1.10) |
 | measures | `Number`, `Distance`, `Duration`, `Speed`, `Angle` |
-| other | `Truth`, `Role` (`US`, `OPP`), `Side` (`Left`, `Right`), `EventType`, `RestartType` |
+| other | `Truth`, `Role` (`US`, `OPP`), `Side` (`Left`, `Right`), `EventType`, `RestartType` (values listed in 1.4 and D-019) |
 | collections | `List<T>`, e.g. the events matched by a repeated step |
 
 ### 2.2 Units (D-035)
@@ -525,7 +525,7 @@ The interval rows only give signatures. Their meaning is in 1.10, and spellings 
 
 ### 2.6 Helpers and states (D-037)
 
-- `DEFINE name(args) AS expression` names an expression. Its type is the expression's type. A definition cannot use itself, directly or through another.
+- `DEFINE name(args) AS expression` names an expression. Its type is the expression's type. Each argument has a declared type, and a call with the wrong type is rejected (D-044). A definition cannot use itself, directly or through another.
 - A condition evaluated frame by frame over time gives a `List<Interval>`, definite and possible (1.10).
 
 ### 2.7 Rejected, with the reason
@@ -537,8 +537,15 @@ The interval rows only give signatures. Their meaning is in 1.10, and spellings 
 | `b.location IN OppHalf` where `b` is repeated | `b` is a list |
 | `r.t - b.t <= 8` | `8` has no unit |
 | `opposite(OppHalf)` | `OppHalf` is a `Zone`, not a `Side` |
+| `b.first` where `b` is not repeated | `first` needs a list (2.4) |
+| `max(players(US, t))` | a `Player` is not a measure, so there is nothing to take the maximum of |
+| `NOT r.location` | a `Location` is not a `Truth` |
 
-**Still open in 2:** the full list of interval operations (1.10).
+None and unknown values are not errors (2.3), so they never appear in this table.
+
+**Angles:** an `Angle` is wrapped to the range -180deg to 180deg after every `+` or `-`, so 350deg and -10deg are the same angle (D-043). `abs` of an `Angle` is between 0deg and 180deg.
+
+**Still open in 2:** the meaning and final spelling of the interval operations (1.10, section 3).
 
 ## 3. Abstract syntax
 
@@ -795,3 +802,33 @@ Template:
 - **Why / forced by:** P04 (side to side and back, starting on either side).
 - **Rejected:** writing the pattern twice with `OR`.
 - **Status:** proposed by Kieran, to be approved. Approved by Kevin with modification.
+
+### D-040: Time across periods is none (2.2)
+- **Decision:** `Instant - Instant` across two periods gives none, so a condition on it is false.
+- **Why / forced by:** game-clock time restarts each period (1.7), so the gap has no meaning. The period is data, so the query cannot be rejected before it runs.
+- **Rejected:** a type error (the period is not known before the query runs); counting time across the break.
+- **Status:** proposed by Kevin, to be approved.
+
+### D-041: Arithmetic on a range gives a range (2.3)
+- **Decision:** `+`, `-`, `max`, `min` and `mean` work on each value in the range and give a range. Only a comparison gives back a `Truth` (D-027).
+- **Why / forced by:** P01's count with unseen players; the count is a range (D-032), and the table must say what happens to `count(S) + 1`.
+- **Rejected:** forcing a comparison straight after a count.
+- **Status:** proposed by Kevin, to be approved.
+
+### D-042: `gameclock(e)`, `ball(t)` and positions inside `WHERE` (2.5)
+- **Decision:** `gameclock(e)` is the same as `e.t`. `ball(t)` is the ball's `Location` in the frame at `t`. Inside `S WHERE`, `x` and `y` are the position of the player being tested.
+- **Why / forced by:** P01, whose candidate syntax uses `gameclock(r)` and `x > ball.x AT r.t`.
+- **Rejected:** `AT` as a separate keyword (an instant is already an argument of `players` and `ball`).
+- **Status:** proposed by Kevin, to be approved.
+
+### D-043: Angles wrap (2.7)
+- **Decision:** an `Angle` is wrapped to -180deg to 180deg after `+` or `-`; `abs` gives 0deg to 180deg.
+- **Why / forced by:** `angle_from_straight_back` (P01, "forces a back-pass") compares angles near the wrap point.
+- **Rejected:** angles from 0deg to 360deg (350deg versus 10deg looks far apart).
+- **Status:** proposed by Kevin, to be approved.
+
+### D-044: Arguments of a `DEFINE` have declared types (2.6)
+- **Decision:** each argument is written with a type, and a call with another type is rejected.
+- **Why / forced by:** D-035 catches unit mistakes; a helper with untyped arguments would let them back in.
+- **Rejected:** types inferred from the body (errors point at the body, not the call).
+- **Status:** proposed by Kevin, to be approved. Spelling is for section 3.
