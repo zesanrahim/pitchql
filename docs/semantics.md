@@ -496,8 +496,8 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 
 A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds a `List<Event>` in event order.
 - A field cannot be read from a list: `b.location` is rejected.
-- Write which one is meant: `b.first`, `b.last`, `ALL x IN b: ...`, `ANY x IN b: ...`, `count(b)`.
-- On an empty list, `first` and `last` are none, `ALL` is true and `ANY` is false.
+- Write which one is meant: `b.first`, `b.last`, `ALL x IN b WHERE ...`, `EXISTS x IN b WHERE ...`, `count(b)`. [`ANY` renamed `EXISTS`, D-051]
+- On an empty list, `first` and `last` are none, `ALL` is true and `EXISTS` is false.
 
 ### 2.5 Operations
 
@@ -545,7 +545,62 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 
 **Still open in 2:** the full list of interval operations (1.10).
 
-## 3. Abstract syntax
+## 3. Syntax **[PROPOSED by Kieran, to be approved]**
+
+Syntax follows what the corpus patterns and the semantics need, not the shape of the English sentences they came from (D-046). Two parts: **3.1** says what a pattern is made of (the constructs); section 4 gives each construct its meaning. **3.2** says how an analyst writes each construct. 3.2 can change without invalidating section 4.
+
+### 3.1 Abstract syntax
+
+```
+Pattern    = { name, scope, sides?, steps : [Step], condition : Truth, result : Result }
+scope      = Any | WithinPossession                          -- D-054
+sides      = (var, [Zone])                                   -- run once per zone (D-039)
+
+Step       = { name, type : EventType, test : Truth, min : Number, after?, before? }
+             -- min = 1 for a plain step, n for {n,}, 1 for +, 0 for *;  no maximum (D-049)
+             -- a step with min = 1 and no repeat binds an Event, any repeat binds a List<Event> (2.4)
+             -- after, before : Instant   (override of the default order, D-047)
+
+Truth      = Compare(Value, op, Value) | In(Location, Zone)
+           | And(Truth, Truth) | Or(Truth, Truth) | Not(Truth)
+           | Count(Set, op, Number) | Exists(var, Set, Truth) | All(var, Set, Truth)   -- D-051
+           | Absent(type, test, from : Instant, to : Instant)                            -- D-050
+
+Value      = Literal(number, unit) | Part(step, part) | Call(builtin, [Value])
+             | Agg(max | min | mean, Value over Set) | Pick(lowest | highest, n, Value over Set)   -- D-052
+part       = t | first | last | start | end | field
+Set        = players(Role, Instant) | List<Event> | Set filtered by Truth
+
+Definition = { name, params, body : Value | Set | Truth | State }                       -- D-053
+State      = { test : Truth, min_length : Duration, bridge? : Duration }
+
+Result     = Clip(Instant, Instant) | At(Instant) | Steps([name])                       -- D-055
+```
+
+Built-in calls (D-053): `players`, `gameclock`, `distance`, `speed`, `velocity`, `angle_from_straight_back`, `possession`, `same_possession`, `carrier`, `has_ball`, `keeper`, `next`, `prev`, `abs`. Everything tactical (`regain`, `turnover`, `last_line`, `behind`, `forward_run`, `width`) is a `Definition` in the shared library, `queries/lib/`.
+
+### 3.2 Concrete syntax
+
+```
+pattern  ::= "PATTERN" name "ON match" var ["WITHIN POSSESSION"] ["FOR" var "IN" "{" zone ("," zone)* "}"] ":"
+             step+ ["WHERE" truth] "RETURN" result ";"
+step     ::= name ":" type "(" test ")" [repeat] ["AFTER" instant] ["BEFORE" instant] ";"
+repeat   ::= "+" | "*" | "{" number ",}"
+truth    ::= truth ("AND" | "OR") truth | "NOT" truth | comparison | value "IN" zone
+           | "count(" set ")" op number
+           | "EXISTS" var "IN" set "WHERE" truth | "ALL" var "IN" set "WHERE" truth
+           | "NOT EXISTS" var ":" type "(" test ")" "BETWEEN" instant "AND" instant
+result   ::= "clip(" instant "," instant ")" | "instant(" instant ")" | name ("," name)*
+define   ::= "DEFINE" name "(" params ")" "AS" (expression | "STATE" truth "FOR >=" duration ["BRIDGE" duration]) ";"
+```
+
+Rules for reading it:
+- **Order (D-047).** Steps happen in the order written. `AFTER` and `BEFORE` override that for a step, as for the presses in P01.
+- **Where a condition goes (D-048).** A test on one event is written in the step's brackets. A test that compares steps, or counts, goes in `WHERE`.
+- **Naming a step's parts (D-056).** `.t`, `.first`, `.last`, `.start`, `.end`, and `next(x)`, `prev(x)`. Nothing else.
+- **Units (D-035).** Every number carries its unit, as in 2.2.
+
+**Still open in 3:** how `AFTER` and `BEFORE` attach to a repeated step (the exact point they compare against); whether bridged frames count toward a state's length and whether an unknown frame can be bridged (4 and 1.10); the name clashes in `queries/lib/` (`last_line` is defined twice).
 
 ## 4. Semantics
 
@@ -814,3 +869,66 @@ Template:
 - **Rejected:** fixing 105 x 68 everywhere (wrong where the size is known); scaling query distances with the pitch (a "15m" press radius should not change by stadium).
 - **Cost:** on StatsBomb and Metrica the size stays an assumption (Metrica: speed thresholds in m/s inherit it).
 - **Status:** proposed, review edit, to be approved.
+
+### D-046: Syntax follows the corpus and the semantics, not English sentence shape (3)
+- **Decision:** section 3 is split into 3.1 abstract syntax (the constructs) and 3.2 concrete syntax (how they are typed). Section 4 gives meaning to 3.1 only.
+- **Why / forced by:** the professor's advice that only the abstract syntax is the contribution and concrete syntax can change; feedback item 6 (a shared core AST).
+- **Rejected:** one grammar that mixes the two.
+- **Status:** proposed by Kieran, to be approved.
+
+### D-047: Steps happen in the order written; AFTER and BEFORE override (3.2)
+- **Decision:** step `n + 1` follows step `n` by default. `AFTER x` and `BEFORE y` replace that for one step.
+- **Why / forced by:** nearly every pattern is a sequence; P01's presses overlap the build-up, so they need the override.
+- **Rejected:** no default order (every step would need an `AFTER`).
+- **Status:** proposed by Kieran, to be approved. What "follows" compares exactly (start, end) is open for section 4.
+
+### D-048: Tests on one event go in the step; tests across steps go in WHERE (3.2)
+- **Decision:** `b : pass(team = OPP, location IN LeftBuildupThird@OPP)` for one event; `WHERE gameclock(r) - gameclock(bp) <= 8s` for several.
+- **Why:** a step line says what it is on its own.
+- **Rejected:** every condition in `WHERE`.
+- **Status:** proposed by Kieran, to be approved.
+
+### D-049: Repetition is `+`, `*` or `{n,}` (3.1, 3.2)
+- **Decision:** a step has a minimum count and no maximum. `+` is `{1,}` and `*` is `{0,}`.
+- **Why / forced by:** all repetition in P01 to P24 uses these three.
+- **Rejected:** `{n}` and `{n,m}` (no pattern needs them; they can be added later).
+- **Status:** proposed by Kieran, to be approved.
+
+### D-050: "No such event" has one form: NOT EXISTS ... BETWEEN (3.1, 3.2)
+- **Decision:** `NOT EXISTS x : type(test) BETWEEN a AND b`. P05's `NOT within 10s after restart(...)` becomes `BETWEEN r - 10s AND r`.
+- **Why / forced by:** P05, P13, P17, P20 each wrote it a different way.
+- **Rejected:** several spellings.
+- **Status:** proposed by Kieran, to be approved. Negation over intervals (1.10) is still open.
+
+### D-051: Three quantifiers: count, EXISTS, ALL (3.1, 2.4)
+- **Decision:** `count(set) op n`, `EXISTS x IN set WHERE ...`, `ALL x IN set WHERE ...`. `ANY` is dropped (same as `EXISTS`); 2.4 updated.
+- **Why:** these cover "at least three", "some", "every" and "none" (`count = 0`).
+- **Status:** proposed by Kieran, to be approved.
+
+### D-052: Aggregates are max, min, mean, lowest(n), highest(n) (3.1)
+- **Decision:** no `sum`.
+- **Why:** the drafts use these five; `mean` needs no `sum` written by the author.
+- **Rejected:** `sum` for now (add if a pattern needs a total).
+- **Status:** proposed by Kieran, to be approved.
+
+### D-053: One shape for helpers; the core language has only data-level built-ins (3.1, 3.2)
+- **Decision:** `DEFINE name(inputs) AS expression;` for every helper. `AS STATE test FOR >= d [BRIDGE g]` for things that hold over time; `BRIDGE` is optional. Built-ins are only what the data model defines (see 3.1); tactical helpers live in `queries/lib/`.
+- **Why:** the frozen core stays small; tactical definitions can change after the freeze.
+- **Rejected:** a separate keyword per helper kind; putting `regain`, `last_line` and the like in the core.
+- **Status:** proposed by Kieran, to be approved. The numbers in `lib/runs.pql` (5.5 m/s, 1 s, 0.2 s) are our choices.
+
+### D-054: Possession scoping and side variables are optional header parts (3.2)
+- **Decision:** `PATTERN name ON match M [WITHIN POSSESSION] [FOR var IN {...}]`. No clause means the pattern may cross a possession change (D-029).
+- **Why / forced by:** P01 and P02 cross changes; P18, P20 and P23 do not; P04 needs both sides.
+- **Rejected:** scoping by default.
+- **Status:** proposed by Kieran, to be approved.
+
+### D-055: A pattern returns a clip, an instant, or named steps (3.1)
+- **Decision:** `clip(a, b)`, `instant(t)`, or one or more step names. Every match also carries its truth value and its bindings.
+- **Why:** the forms the drafts use.
+- **Status:** proposed by Kieran, to be approved.
+
+### D-056: A step's parts are `.t`, `.first`, `.last`, `.start`, `.end`, `next`, `prev` (3.1)
+- **Decision:** nothing else (no `b[3]`).
+- **Why:** the drafts need nothing more.
+- **Status:** proposed by Kieran, to be approved.
