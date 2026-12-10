@@ -1,0 +1,41 @@
+-- Shared lines of players ("units") and team shape for P25-P30 (rough draft;
+-- syntax not final). Canonical metres, US view: x grows toward their goal (1.9).
+--
+-- FIFA clusters players into lines with an algorithm it does not publish, so
+-- this is our own placeholder. Change numbers here, never in one file only.
+--
+--   * a unit line = outfield players of one team whose x values are chained
+--     with gaps under 5 m, and at least 2 players (FIFA: a line needs 2+).
+--     The line's x is the mean x of its players. Keepers are left out
+--   * their lines seen from us: first_line = the line nearest our goal (lowest
+--     x), final_line = the one nearest their goal (highest x, so it is the
+--     same number as last_line in runs.pql, but built from units)
+--   * team shape = the box from first_line to final_line in x, and in y out to
+--     the two widest players of the final unit (FIFA's width rule)
+--   * "in front of" a line = closer to our goal than it (lower x)
+--   * players the 360 frame does not show can add or remove a unit, so every
+--     line is a range there (D-027). Tracking sources show everyone
+--
+-- Includes no other file. last_line is defined in runs.pql, not here.
+
+DEFINE unit_lines(R, t) AS
+  CLUSTER(x OF players(R, t) WHERE NOT keeper, GAP < 5m, MIN 2);
+
+DEFINE first_line(t)  AS min(unit_lines(OPP, t));
+DEFINE final_line(t)  AS max(unit_lines(OPP, t));
+DEFINE second_line(t) AS highest(2, unit_lines(OPP, t));
+
+-- widest two players of the final unit, as a half-width in y
+DEFINE shape_halfwidth(t) AS
+  max(|y| OF players(OPP, t) WHERE NOT keeper AND x >= final_line(t) - 5m);
+
+DEFINE in_shape(pt, t) AS
+  pt.x >= first_line(t) AND pt.x <= final_line(t) AND |pt.y| <= shape_halfwidth(t);
+
+-- their last defender and the second-last one (keeper counts), for offside
+DEFINE second_last_defender(t) AS highest(2, x OF players(OPP, t));
+
+-- offside position of our player p at t: in their half, and ahead of both the
+-- ball and the second-last defender (the Laws of the Game test, no timing)
+DEFINE offside_position(p, t) AS
+  p.x(t) > 0m AND p.x(t) > ball(t).x AND p.x(t) > second_last_defender(t);

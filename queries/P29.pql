@@ -1,0 +1,41 @@
+-- P29 pushing the line (rough draft; syntax not final)
+--
+-- Source: "A player has performed a movement to receive the ball in behind the
+-- opposition final unit. The movement has been tracked by an opposition player
+-- in the final unit, which then pushes the unit line deeper and creates space
+-- in front." (FIFA Football Language, Movement to receive: Pushing the line)
+--
+-- Choices (placeholders, as P25):
+--   * the run = forward_run from lib/runs.pql that starts level with or short
+--     of their last line and ends beyond it (the same test as P14)
+--   * a defender "in the final unit" = one of their players within 5 m of the
+--     final line (in x) when the run starts, keeper excluded
+--   * "tracked" = that defender is within 4 m of the runner at the end of the
+--     run
+--   * "pushes the line deeper" = the final line is at least 2 m closer to
+--     their own goal at the end of the run than at the start (higher x, since x
+--     grows toward their goal)
+--   * "creates space in front" = the gap between the final line and the line
+--     before it grows by at least 2 m over the run
+--   * no receipt is needed: the sentence says "to receive", but only the run
+--     and its effect on the defenders can be matched
+--
+-- Needs from the language: a named STATE, a set quantifier over defenders,
+-- the same line measured at two instants (before and after).
+
+INCLUDE lib/runs.pql;    -- forward_run(p), last_line(R, t)
+INCLUDE lib/units.pql;   -- final_line(t), second_line(t)
+
+PATTERN pushing_the_line ON match M:
+  p : player(team = US);
+  r : forward_run(p)
+  WHERE p.x(r.start) <= last_line(OPP, r.start)
+    AND p.x(r.end)   >  last_line(OPP, r.end)
+    AND EXISTS d IN players(OPP, r.start)
+          WHERE NOT keeper
+            AND d.x >= final_line(r.start) - 5m
+            AND dist(position(d, r.end), position(p, r.end)) <= 4m
+    AND final_line(r.end) - final_line(r.start) >= 2m
+    AND (final_line(r.end) - second_line(r.end))
+        - (final_line(r.start) - second_line(r.start)) >= 2m
+  RETURN clip(r.start - 1s, r.end + 3s);
