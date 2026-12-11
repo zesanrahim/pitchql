@@ -1,4 +1,4 @@
--- P23 collective counter-press (rough draft; syntax not final)
+-- P23 collective counter-press (syntax 3.2, Kieran's draft of Dec 11)
 --
 -- Source: "The approach centres on attempting to win the ball back in a more
 -- structured manner through a system that features a number of, if not all,
@@ -13,19 +13,25 @@
 --   * "a number of": at least 3 different outfield players of ours (the page's
 --     summary says "three, four or potentially more")
 --   * repeated presses by one player count once
---   * one match per turnover, with all the presses in the window (D-033 picks
---     per ending event; here the anchor is the turnover)
+--   * one match per turnover: D-033's share-a-start rule keeps the earliest
+--     ending press, i.e. the moment the third presser arrives
+--   * "3 different players" is written as three nested EXISTS (3.2 has no
+--     distinct count; `count(DISTINCT ...)` would be one line)
 --   * events only; no 360 positions needed
 --
--- Needs from the language: a turnover macro, repetition with collection
--- (p+ as a list), counting distinct players in a repetition, keeper(p, t),
--- a window from an anchor, scoping by possession.
+-- Needs from the language: a turnover test (lib/events.pql), repetition with
+-- collection (p+ as a list), nested EXISTS for distinct players, keeper(p, t),
+-- a window from an anchor, same_possession.
+
+INCLUDE lib/events.pql;   -- turnover(e)
 
 PATTERN collective_counterpress ON match M:
-  l : turnover(to = OPP, restart = open_play);
+  l : turnover(team = OPP);              -- they win the ball from us in open play
   p : pressure(team = US)+
-  WHERE gameclock(p.last) - gameclock(l) <= 5s
+  WHERE p.last.t - l.t <= 5s
     AND same_possession(l, p.last)
-    AND count(DISTINCT p.player WHERE NOT keeper(p.player, p.t)) >= 3
-  ONE MATCH PER l, LONGEST
+    AND EXISTS a1 IN p WHERE (NOT keeper(a1.player, a1.t)
+      AND EXISTS a2 IN p WHERE (a2.player != a1.player AND NOT keeper(a2.player, a2.t)
+        AND EXISTS a3 IN p WHERE (a3.player != a1.player AND a3.player != a2.player
+                                  AND NOT keeper(a3.player, a3.t))))
   RETURN clip(l.t - 2s, p.last.t + 3s);
