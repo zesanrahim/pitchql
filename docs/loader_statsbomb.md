@@ -43,5 +43,5 @@ In code: `load_match("data/statsbomb", 3795506, us="home")`. `us` is `"home"`, `
 
 ## Not done yet
 
-- Possession (1.8), turnover and regain macros: these come with the evaluator (Dec 9-12).
-- Score at an instant (D-006): goals come from `shot` with outcome succeeded plus `own_goal_for`, still to write.
+- Score at an instant (D-006) is in the evaluator (`score(R, t)`), not the loader. Own goals use `own_goal_for`; none occur in the sample.
+- Possession (1.8) and the `regain` / `turnover` tests are in the evaluator: see `docs/interpreter.md`.
