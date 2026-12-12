@@ -51,6 +51,7 @@ BUILTINS = {
     "ball": (["Instant"], "Location"),
     "score": (["Role", "Instant"], "Number"),
     "closing_speed": (["Player", "Player"], "Speed"),
+    "position": (["Player", "Instant"], "Location"),     # D-061
     "opposite": (["Zone"], "Zone"),
 }
 # event types a step may name: the shared vocabulary (D-019) plus the other StatsBomb types
@@ -60,7 +61,7 @@ EVENT_TYPES = {"event", "pass", "shot", "duel", "recovery", "interception", "fou
                "offside", "own_goal_for", "own_goal_against", "injury_stoppage", "half_start",
                "half_end", "player_on", "player_off", "tactical_shift", "starting_xi", "bad_behaviour",
                "referee_ball_drop", "camera_on", "camera_off", "controlling"}
-TRACKING_ONLY = {"speed", "velocity", "carrier", "has_ball", "closing_speed"}
+TRACKING_ONLY = {"speed", "velocity", "carrier", "has_ball", "closing_speed", "position"}
 
 
 class TypeErr(Exception):

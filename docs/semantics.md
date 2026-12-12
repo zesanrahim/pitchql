@@ -518,6 +518,7 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 | `distance(a, b)` | two `Location`s (a `Player` or set member stands for its position at the frame, D-060) | `Distance` |
 | `angle_from_straight_back(e)` | `Event` with an end location | `Angle` |
 | `closing_speed(p, q)` | two `Player`s, at a frame | `Speed` |
+| `position(p, t)` | `Player`, `Instant` (tracking only, D-061) | `Location` |
 | `players(R, t)` | `Role`, `Instant` | `PlayerSet` |
 | `S WHERE condition` | `PlayerSet` | `PlayerSet` |
 | `count(S)`, `count(L)` | `PlayerSet` or `List` | `Number` |
@@ -1057,3 +1058,9 @@ Template:
 - **Why / forced by:** P05 "within 5 m of the ball carrier". Without it a tracked player had no way to give a position.
 - **Rejected:** a separate `position(p, t)` function (more to write for the same meaning); using the ball's position instead of the carrier's (changes the pattern).
 - **Status:** confirmed by Kieran in session as a type-rule extension before the freeze; team not yet confirmed.
+
+### D-061: `position(p, t)` gives a named player's position at an instant (2.5)
+- **Decision:** a new built-in, tracking data only, like `speed` and `velocity`. On 360 data it is unknown, since frames do not identify players (1.3).
+- **Why / forced by:** P14, P15, P25 and P29 test where a specific player is at the start or end of a run. A `Player` had no position, and picking one out of a `PlayerSet` does not work for a named player.
+- **Rejected:** leaving it out (the four patterns lose their core test).
+- **Status:** confirmed by Kieran in session; team not yet confirmed.
