@@ -18,8 +18,9 @@
 --
 -- Changes from the draft: "never the carrier" is folded into the run's STATE
 -- (it must hold at every frame, which is what THROUGHOUT said). "Somewhere in
--- the run the player is beyond the line" is checked at the END of the run only,
--- so a run that crosses the line and comes back before it ends is missed.
+-- the run the player is beyond the line" is a second STATE, beyond_line, that
+-- must overlap the run (it starts before the run ends and ends after the run
+-- starts), which is the same as "at some frame of the run".
 
 INCLUDE lib/runs.pql;   -- last_line(R, t)
 
@@ -27,11 +28,16 @@ DEFINE off_ball_run(p) AS STATE
   speed(p) >= 5.5 m/s AND velocity(p).x >= speed(p) * 0.7071 AND carrier(t) != p
   FOR >= 1s BRIDGE 0.2s;
 
+DEFINE beyond_line(p) AS STATE
+  position(p, t).x > last_line(OPP, t)
+  FOR >= 0.04s;
+
 PATTERN run_in_behind ON match M:
   s : possession(team = US);
   p : player(team = US);
-  r : off_ball_run(p)
+  r : off_ball_run(p);
+  b : beyond_line(p)
   WHERE r.start >= s.start AND r.end <= s.end
     AND position(p, r.start).x <= last_line(OPP, r.start)
-    AND position(p, r.end).x > last_line(OPP, r.end)
+    AND b.start < r.end AND b.end > r.start
   RETURN r;
