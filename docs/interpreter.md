@@ -48,7 +48,8 @@ python3 -m unittest discover tests                              # 20 tests
    - A region thinner than 1 m outside the view can be missed, giving a definite answer where the exact rule gives unknown.
    - When a filter doesn't look at position (e.g. `WHERE NOT keeper`), one point is enough, and `x` / `y` extremes come from the grid's bounds.
    - An unseen keeper is counted only when no keeper is listed.
-9. **Aggregates with unseen players** give a range. If the set may be empty, a comparison that would be true becomes unknown (D-022: a condition on none is false).
+9. **Aggregates over `x` or `y` with unseen players** use the whole unseen area as the possible range, without checking the filter at each spot. This is always safe (it can only turn a definite answer into unknown) and keeps P09 and P24 under a minute. Counts still check each spot exactly, trying a coarse spread first so they usually stop early.
+10. **Aggregates with unseen players** give a range. If the set may be empty, a comparison that would be true becomes unknown (D-022: a condition on none is false).
 10. **In a `STATE` body, `t` names the frame's instant.** P21 and P22 need it to call `players(R, t)`, and Kieran's P14 uses `t` the same way.
 11. **Two proposed instant parts: `.period` and `.clock`.** P21 needs "second half, after 35:00", and 2.5 has no way to say it.
 12. **Definitions see only their inputs**, and repeated calls with the same inputs are computed once.
@@ -89,7 +90,7 @@ Match 3795506 (Italy v England):
 | P24 passing through the press | 32 (4 true) | 41 (4 true) | no label |
 | P01 press-trap | 0 | 0 | hand check agrees, see below |
 
-Times on this laptop are 0.1 s to 47 s per query per team (P24 is the slowest: 360 counts at two instants per candidate). The interpreter is naive on purpose.
+Times on this laptop are 0.1 s to about 60 s per query per team (P09 and P24 are the slowest). P08 still takes over 150 s on the sample match: it runs a count over unseen players for every candidate. The interpreter is naive on purpose.
 
 **P20, the 3 matches the label doesn't have** (for Kevin's scoring; the query was *not* changed to fit the label):
 - #1271: the receiver is fouled, keeps the ball, dribbles and shoots 9 s later.

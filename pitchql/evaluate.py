@@ -212,14 +212,14 @@ class Context:
     def samples(self, frame: Optional[Frame]) -> List[Tuple[float, float]]:
         key = id(frame) if frame is not None and frame.seen else None
         if key not in self._samples:
-            pts = []
+            pts, rest = [], []
             n_x, n_y = int(2 * HALF_X / STEP), int(2 * HALF_Y / STEP)
             for i in range(n_x + 1):
                 for j in range(n_y + 1):
                     p = (-HALF_X + i * STEP, -HALF_Y + j * STEP)
                     if key is None or not inside(frame.seen, p):
-                        pts.append(p)
-            self._samples[key] = pts
+                        (pts if i % 4 == 0 and j % 4 == 0 else rest).append(p)
+            self._samples[key] = pts + rest      # a coarse spread first, so a count can stop early
         return self._samples[key]
 
     def sample_bounds(self, frame, axis):
@@ -641,7 +641,8 @@ class Evaluator:
             r = self.member(s, p)
             lo += r is True
             hi += r is not False
-        for n, samples in self.unseen_classes(s, one_point=self.pos_free(s)):
+        pos_free = self.pos_free(s)
+        for n, samples in self.unseen_classes(s, one_point=pos_free):
             can_in, can_out = False, False
             for p in samples:
                 r = self.member(s, p)
@@ -699,7 +700,13 @@ class Evaluator:
                     continue
                 (sure if r is True else maybe).append(v)
             fast = self.pos_free(s) and isinstance(of.measure, Name) and of.measure.id in ("x", "y")
+            axis = isinstance(of.measure, Name) and of.measure.id in ("x", "y")
             for n, samples in self.unseen_classes(s, one_point=fast):
+                if axis and not fast:      # D-067: no grid; hidden players may or may not count, anywhere
+                    a, b = self.ctx.sample_bounds(s.frame, of.measure.id)
+                    unit = "m"
+                    classes.append((0, n, a, b))
+                    continue
                 if fast:   # same membership everywhere; the measure's extremes are the sample bounds
                     p0 = next(iter(samples), None)
                     if p0 is None:
