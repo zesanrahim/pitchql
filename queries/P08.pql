@@ -19,9 +19,10 @@
 -- meet a condition" (and at least one does), counting players relative to the
 -- ball, true / false / unknown.
 
-PATTERN rest_defence ON match M:
-  s : possession(team = US)
-  WHERE EXISTS e IN s: (e.team = US AND e.location IN OppHalf@US)
-    AND ALL e IN s WHERE (e.team = US AND e.location IN OppHalf@US):
-          count(players(US, e.t) WHERE x <= ball.x - 15m) >= 3
-  RETURN s;
+PATTERN rest_defence ON match M WITHIN POSSESSION:
+  f : event(team = US, location IN OppHalf@US);
+  a : event(team = US, location IN OppHalf@US)*
+  WHERE count(players(US, f.t) WHERE NOT keeper AND x <= f.location.x - 15m) >= 3
+    AND ALL e IN a WHERE
+          (count(players(US, e.t) WHERE NOT keeper AND x <= e.location.x - 15m) >= 3)
+  RETURN clip(f.t, f.t);
