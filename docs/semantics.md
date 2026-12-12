@@ -1057,7 +1057,7 @@ Template:
 ### D-060: A player stands for its position where a Location is expected (2.5)
 - **Decision:** `distance(f, carrier(t))` is allowed: a `Player` or a member of a `PlayerSet` is used as its position at that frame, as an event stands for its instant.
 - **Why / forced by:** P05 "within 5 m of the ball carrier". Without it a tracked player had no way to give a position.
-- **Rejected:** a separate `position(p, t)` function (more to write for the same meaning); using the ball's position instead of the carrier's (changes the pattern).
+- **Rejected:** making a function the only way to get a position (every distance test would need `position(p, t)` wrapped round both players; D-061 adds the function anyway, for a named player at a chosen instant, which this rule cannot give); using the ball's position instead of the carrier's (changes the pattern).
 - **Status:** confirmed by Kieran in session as a type-rule extension before the freeze; team not yet confirmed.
 
 ### D-061: `position(p, t)` gives a named player's position at an instant (2.5)
@@ -1073,10 +1073,10 @@ Template:
 - **Status:** confirmed by Kieran in session; team not yet confirmed.
 
 ### D-063: `sum(measure OF set)` is an aggregate (3.1, 2.5)
-- **Decision:** `sum` works like `max`, `min` and `mean`, over a `PlayerSet` or a list of events. With unseen players it gives a range (D-027).
+- **Decision:** `sum` works like `max`, `min` and `mean`, over a `PlayerSet` or a list of events. With unseen players it gives a range (D-027). The sum of no members is 0, not none (the usual meaning of an empty total; `max`, `min`, `mean` and `lowest` still give none, since they have no value for an empty set). So `sum(...) >= 15m` over no events is false, and `sum(...) = 0m` is true.
 - **Why / forced by:** P03 divides the forward gain of a possession by the total distance the ball travelled. D-052 left `sum` out "until a pattern needs a total"; P03 does.
 - **Rejected:** built-ins `forward_gain(s)` and `ball_travel(s)` (one-off helpers, and they hide how the numbers are made).
-- **Status:** confirmed by Kieran in session; team not yet confirmed.
+- **Status:** `sum` itself confirmed by Kieran in session; the empty-sum rule (0) was added after a review comment and needs the team's OK.
 
 ### D-064: A pattern is "expressed" when it is faithful, with deviations listed and a second person has checked it
 - **Decision:** a corpus pattern counts toward the 90% target when all four hold:

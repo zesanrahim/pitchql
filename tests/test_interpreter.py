@@ -109,6 +109,23 @@ class Matcher(unittest.TestCase):
         self.assertEqual(hit(f"lowest_line(4, 5m, 2, {S}) >= -100m"), 0)      # only 3 lines: none, so false
         self.assertEqual(hit(f"lowest_line(1, 5m, 3, {S}) >= -9.1m AND lowest_line(1, 5m, 3, {S}) <= -8.9m"), 1)  # min 3 skips the pair at -30
 
+    def test_sum_of_nothing_is_zero(self):
+        """D-063: the sum of no members is 0; max of no members is none."""
+        b = Build()
+        e = b.add("pass", US, 1, (0.0, 0.0), (5.0, 0.0))
+        players = [PlayerPos(OPP, (60.0, 0.0), keeper=True)]
+        b.frames[e.id] = Frame("freeze", e.period, e.t, e.location, list(PITCH), players)
+        m = b.match()
+        S = "x OF players(OPP, e.t) WHERE NOT keeper"
+
+        def hit(cond):
+            src = ("PATTERN q ON match M:\n  e : event(team = US)\n  WHERE " + cond +
+                   "\n  RETURN instant(e.t);")
+            return len(self.run_one(m, src))
+        self.assertEqual(hit(f"sum({S}) = 0m"), 1)
+        self.assertEqual(hit(f"sum({S}) >= 1m"), 0)
+        self.assertEqual(hit(f"max({S}) >= -100m"), 0)
+
     def test_press_trap_window(self):
         self.assertEqual(self.run_one(press_trap_match(regain_t=18.1)), [])
         self.assertEqual(len(self.run_one(press_trap_match(regain_t=18.0))), 1)   # 8 s is inside

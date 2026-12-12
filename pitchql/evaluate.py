@@ -736,6 +736,8 @@ class Evaluator:
             return UNKNOWN
 
         def stat(vals):
+            if f == "sum" and not vals:
+                return 0            # D-063: an empty total is 0
             if not vals or (k is not None and len(vals) < k):
                 return None
             if f == "max":
@@ -935,8 +937,6 @@ class PatternRun:
             has_lower = s.after is not None or i > 0
             has_upper = s.before is not None or self.next_default(i) is not None
             self.kind[s.name] = ("first" if not has_lower else "last" if not has_upper else "derived")
-            if self.kind[s.name] == "first" and not has_upper:
-                raise EvalErr(f"{s.name}: a pattern of one repeated step is not supported yet")
         self.where = [(c, names_in(c) & stepnames) for c in conjuncts(pat.where)]
         self.results: List[MatchResult] = []
 
@@ -972,6 +972,11 @@ class PatternRun:
         if nd is None or nd not in b:
             return None
         return b[nd].key
+
+    def open_end(self, period, poss):
+        if self.p.within_possession and poss is not None:
+            return self.ctx.ev[self.ctx.poss[poss].end_idx - 1].key
+        return (period, float("inf"), float("inf"))
 
     def run(self) -> List[MatchResult]:
         self.bind(0, {}, {}, True, None, None)
@@ -1063,6 +1068,9 @@ class PatternRun:
                     hi_key, hi_incl = firsts[s.name + "#last"].key, True
                 else:
                     hi_key, hi_incl = self.upper(i, b), False
+                    if hi_key is None and kind == "first" and s.before is None and self.next_default(i) is None:
+                        # nothing closes the list: it runs to the end of the possession or period
+                        hi_key, hi_incl = self.open_end(period, poss), True
                     if hi_key is None:
                         continue
                 keys = self.ckeys[s.name]
