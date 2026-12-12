@@ -1077,3 +1077,14 @@ Template:
 - **Why / forced by:** P03 divides the forward gain of a possession by the total distance the ball travelled. D-052 left `sum` out "until a pattern needs a total"; P03 does.
 - **Rejected:** built-ins `forward_gain(s)` and `ball_travel(s)` (one-off helpers, and they hide how the numbers are made).
 - **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-064: A pattern is "expressed" when it is faithful, with deviations listed and a second person has checked it
+- **Decision:** a corpus pattern counts toward the 90% target when all four hold:
+  1. it is written in syntax 3.2 and passes `python3 -m pitchql check`;
+  2. its header lists every difference from the source sentence (what was narrowed, widened or dropped, and why);
+  3. none of those differences changes what the sentence is about (a pattern that needs a different idea to be written is **not expressed**, and goes on the inexpressible list with the reason);
+  4. someone other than the author has read the sentence next to the query and agreed. **Proposed checkers (rotating):** Kevin checks P01-P08, Zesan P09-P16, Bashir P17-P24, Kieran P25-P32.
+- **Why:** answers reviewer question 3 (`docs/feedback.md`): who decides, and how we check a query is faithful. Running on data is not part of the test, because tracking queries cannot run until the loaders exist, and the exit criterion is expressibility.
+- **Rejected:** exact meaning only (any trim counts against us, so a reasonable query drops out); "it parses" (proves nothing about faithfulness).
+- **Judgement call to flag:** where a deviation is "small" is the checker's decision. The deviations listed in the file headers (for example P13's penalty case, P31's receipt as the pass end, P15's ball instead of last carrier) are what the checker reads.
+- **Status:** the rule is confirmed by Kieran in session; the checker rotation is proposed and not yet agreed with the team.
