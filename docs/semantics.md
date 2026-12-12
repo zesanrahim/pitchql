@@ -466,31 +466,34 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 
 ## 2. Type system
 
-**[PROPOSED by Kieran, to be approved]** Says what kinds of values exist and what each operation accepts. A query that breaks a rule here is rejected before it runs. Spellings are not final: section 3 fixes how they are written.
+**[PROPOSED by Kieran, approved by Kevin]** Says what kinds of values exist and what each operation accepts. A query that breaks a rule here is rejected before it runs. Spellings are not final: section 3 fixes how they are written.
 
 ### 2.1 Types
 
 | group | types |
 |---|---|
-| things | `Event`, `Player`, `PlayerSet` (1.11), `Possession` (1.8) |
+| things | `Event`, `Player`, `PlayerSet` (1.11), `Possession` (1.8), `Frame` (1.5) |
 | place | `Location`, `Zone` (1.9) |
 | time | `Instant`, `Interval` (1.10) |
 | measures | `Number`, `Distance`, `Duration`, `Speed`, `Angle` |
-| other | `Truth`, `Role` (`US`, `OPP`), `EventType`, `RestartType` |
+| other | `Truth`, `Role` (`US`, `OPP`), `Side` (`Left`, `Right`), `EventType`, `RestartType` (values listed in 1.4 and D-019) |
 | collections | `List<T>`, e.g. the events matched by a repeated step |
 
 ### 2.2 Units (D-035)
 
-- A literal carries its unit: `15m`, `8s`, `2 m/s`, `45deg`, `0.75`.
+- A literal carries its unit: `15m`, `8s`, `2m/s`, `45deg`, `0.75`.
 - `+`, `-` and comparisons need the same type on both sides.
 - `Distance / Duration` is a `Speed`. `Speed * Duration` is a `Distance`. A measure divided by the same measure is a `Number`. A measure times or divided by a `Number` keeps its type.
-- `Instant - Instant` is a `Duration`, and needs both in the same period. `Instant + Duration` and `Instant - Duration` are `Instant`s.
+- `Instant - Instant` is a `Duration`, and needs both in the same period; across periods the result is none (a condition on it is false), because the period is data and not known before the query runs. `Instant + Duration` and `Instant - Duration` are `Instant`s.
+- An `Angle` is wrapped to the range -180deg to 180deg after every `+` or `-`, so 350deg and -10deg are the same angle (D-044). `abs` of an `Angle` is between 0deg and 180deg.
 
 ### 2.3 Truth, none and unknown
 
 - A condition has type `Truth`: true, false or unknown. `AND`, `OR` and `NOT` are three-valued (D-027).
 - A field that does not apply is **none**: a condition on it is false. A field the source should have but does not is **unknown**: a condition on it is unknown (D-022).
 - A count over a `PlayerSet` with unseen players is a range of `Number`s. A comparison with a range is true if it holds for every value in it, false if for none, unknown otherwise (D-027).
+- Reading a field from a none value gives none (so `carrier(t).team` is none when nobody has the ball, and a condition on it is false). `carrier(t)` and `e.recipient` can be none; the types stay plain `Player`, with no `Player?`.
+- Arithmetic on a range works value by value and gives a range (`count(S) + 1` is a range). `max`, `min` and `mean` of a range-valued measure follow the same rule. Only a comparison turns a range back into a `Truth`.
 
 ### 2.4 Repeated steps are lists (D-036)
 
@@ -504,9 +507,12 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 | operation | takes | gives |
 |---|---|---|
 | `e.location`, `e.end_location` | `Event` | `Location` |
-| `e.t` | `Event` | `Instant` |
+| `e.t`, `gameclock(e)` | `Event` | `Instant` (the two spellings are the same; the game clock, 1.7) |
+| `x`, `y` inside `S WHERE ...` | a player position in `S` | `Distance` (same as `loc.x`, `loc.y`) |
+| `ball(t)` | `Instant` with a frame | `Location` of the ball in that frame |
 | `e.team` / `e.type` / `e.restart` | `Event` | `Role` / `EventType` / `RestartType` |
-| `e.player`, `e.recipient` | `Event` | `Player` |
+| `e.player`, `e.recipient` | `Event` | `Player` (can be none, 2.3) |
+| `p.team` | `Player` | `Role` |
 | `loc.x`, `loc.y` | `Location` | `Distance` (from the centre spot) |
 | `loc IN z` | `Location`, `Zone` | `Truth` |
 | `distance(a, b)` | two `Location`s | `Distance` |
@@ -521,17 +527,26 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 | `forward_gain(s)`, `ball_travel(s)` | `Possession` | `Distance` |
 | `abs(m)` | any measure | same type |
 | `carrier(t)` | `Instant` with a tracking frame | `Player`, or none |
-| `opposite(z)` | a side zone (`Left`, `Right`) | the other side `Zone` |
+| `opposite(s)` | `Side` | the other `Side` |
+| `t IN i` | `Instant`, `Interval` | `Truth` |
+| `throughout(c, i)` | a frame condition, `Interval` | `Truth` |
+| `meets(i, j)` | two `Interval`s | `Truth` |
+| `for_at_least(L, d)` | `List<Interval>`, `Duration` | `List<Interval>` |
+| `bridge(L, d)` | `List<Interval>`, `Duration` (largest gap) | `List<Interval>` |
+
+The interval rows only give signatures. Their meaning is in 1.10, and spellings are fixed in section 3. In the press-trap, "at least three players ahead of the ball" at the regain is `count(players(US, r.t) WHERE x > ball(r.t).x) >= 3`.
+
+**The frame at an instant.** `ball(t)` and `players(R, t)` read the frame at `t`. On tracking data that is the last frame at or before `t` (1.7). On StatsBomb 360 data a frame belongs to an event, so `e.t` stands for the 360 frame attached to `e` (`frames360`, 1.1). An instant with no frame, such as `e.t + 2s` on 360 data or an event with no 360 frame, gives unknown for any condition that reads it.
 
 `turnover` and `regain` are named event tests, defined in section 3.
 
-**The player with the ball (D-038).** `carrier(t)` is the nearest player of the team in possession (1.8), if within 2 m of the ball. Otherwise it is none (for example while a pass is travelling).
+**The player with the ball (D-038).** `carrier(t)` is the nearest player of the team in possession (1.8), if within `carrier_radius` of the ball (a named constant, default 2 m). Otherwise it is none (for example while a pass is travelling).
 
-**Side variables (D-039).** `FOR s IN {Left, Right}` runs the pattern once for each value; `s` is a `Zone` and `opposite(s)` is the other one.
+**Side variables (D-039).** `FOR s IN {Left, Right}` runs the pattern once for each value; `s` is a `Side` and `opposite(s)` is the other one. A `Side` can be used wherever a `Zone` is expected: it means the lateral third of that name (1.9), in the `US` view unless written `@OPP`.
 
 ### 2.6 Helpers and states (D-037)
 
-- `DEFINE name(args) AS expression` names an expression. Its type is the expression's type. A definition cannot use itself, directly or through another.
+- `DEFINE name(args) AS expression` names an expression. Its type is the expression's type. Each argument has a declared type, and a call with the wrong type is rejected (D-045). A definition cannot use itself, directly or through another.
 - A condition evaluated frame by frame over time gives a `List<Interval>`, definite and possible (1.10).
 
 ### 2.7 Rejected, with the reason
@@ -542,8 +557,14 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 | `distance(a, b) <= 8s` | a `Distance` is not a `Duration` |
 | `b.location IN OppHalf` where `b` is repeated | `b` is a list |
 | `r.t - b.t <= 8` | `8` has no unit |
+| `opposite(OppHalf)` | `OppHalf` is a `Zone`, not a `Side` |
+| `b.first` where `b` is not repeated | `first` needs a list (2.4) |
+| `max(players(US, t))` | a `Player` is not a measure, so there is nothing to take the maximum of |
+| `NOT r.location` | a `Location` is not a `Truth` |
 
-**Still open in 2:** the full list of interval operations (1.10).
+None and unknown values are not errors (2.3), so they never appear in this table.
+
+**Still open in 2:** the meaning and final spelling of the interval operations (1.10, section 3), and negation and repetition over intervals (1.10, section 4).
 
 ## 3. Abstract syntax
 
@@ -780,33 +801,33 @@ Template:
 
 ### D-035: Measures carry units (2.2)
 - **Decision:** `Distance`, `Duration`, `Speed` and `Angle` are separate types from `Number`.
-- **Why / forced by:** queries write `8s`, `15m`, `45deg` (P01, P08); mixing them is a mistake that should be caught.
+- **Why / forced by:** queries write `8s` (P01), `5s` (P02) and `18 yards` (P03); mixing them is a mistake that should be caught.
 - **Rejected:** plain numbers everywhere (mistakes run silently).
-- **Status:** proposed by Kieran, to be approved.
+- **Status:** proposed by Kieran, to be approved. Approved by Kevin.
 
 ### D-036: A repeated step binds a list (2.4)
 - **Decision:** the author must say which element is meant (`first`, `last`, `ALL`, `ANY`).
 - **Why / forced by:** P01 (`b{2,}`).
 - **Rejected:** `b.location` as shorthand (unclear whether it means all, any or the first).
-- **Status:** proposed by Kieran, to be approved.
+- **Status:** proposed by Kieran, to be approved. Approved by Kevin.
 
 ### D-037: Authors can define named expressions (2.6)
 - **Decision:** `DEFINE` names an expression; no self-reference.
 - **Why / forced by:** P19, P21, P22, P24 reuse calculations.
 - **Rejected:** writing every expression in full.
-- **Status:** proposed by Kieran, to be approved.
+- **Status:** proposed by Kieran, to be approved. Approved by Kevin.
 
 ### D-038: The player with the ball in a tracking frame (2.5)
-- **Decision:** the nearest player of the team in possession, if within 2 m of the ball; otherwise none.
+- **Decision:** the nearest player of the team in possession, if within `carrier_radius` of the ball; otherwise none.
 - **Why / forced by:** P05 ("engage with an opponent who has the ball").
 - **Rejected:** nearest player of either team (a close defender could count, and it could disagree with possession).
-- **Status:** proposed by Kieran, to be approved. The 2 m is our number.
+- **Status:** proposed by Kieran, to be approved. `carrier_radius` defaults to 2 m, which is our number. Approved by Kevin with modification.
 
 ### D-039: A side variable runs a pattern for each side (2.5)
-- **Decision:** `FOR s IN {Left, Right}` with `opposite(s)`.
+- **Decision:** `FOR s IN {Left, Right}` with `opposite(s)`. `s` has its own type, `Side`, which can stand in for a `Zone`.
 - **Why / forced by:** P04 (side to side and back, starting on either side).
 - **Rejected:** writing the pattern twice with `OR`.
-- **Status:** proposed by Kieran, to be approved.
+- **Status:** proposed by Kieran, to be approved. Approved by Kevin with modification.
 
 ### D-040: Pitch size is a per-match value (1.1, 1.6, 1.9)
 - **Decision:** `Match.pitch = {L, W}` in metres. IDSSE gives it (`PitchX`, `PitchY`); StatsBomb and Metrica do not, so 105 x 68 is assumed. Canonical coordinates run from -L/2 to +L/2 and -W/2 to +W/2. Library zones are fractions of `L` and `W`; literal distances in queries stay in metres.
@@ -814,3 +835,33 @@ Template:
 - **Rejected:** fixing 105 x 68 everywhere (wrong where the size is known); scaling query distances with the pitch (a "15m" press radius should not change by stadium).
 - **Cost:** on StatsBomb and Metrica the size stays an assumption (Metrica: speed thresholds in m/s inherit it).
 - **Status:** proposed, review edit, to be approved.
+
+### D-041: Time across periods is none (2.2)
+- **Decision:** `Instant - Instant` across two periods gives none, so a condition on it is false.
+- **Why / forced by:** game-clock time restarts each period (1.7), so the gap has no meaning. The period is data, so the query cannot be rejected before it runs.
+- **Rejected:** a type error (the period is not known before the query runs); counting time across the break.
+- **Status:** proposed by Kevin in type system review. Open to team changes.
+
+### D-042: Arithmetic on a range gives a range (2.3)
+- **Decision:** `+`, `-`, `max`, `min` and `mean` work on each value in the range and give a range. Only a comparison gives back a `Truth` (D-027).
+- **Why / forced by:** P01's count with unseen players; the count is a range (D-032), and the table must say what happens to `count(S) + 1`.
+- **Rejected:** forcing a comparison straight after a count.
+- **Status:** proposed by Kevin in type system review. Open to team changes.
+
+### D-043: `gameclock(e)`, `ball(t)` and positions inside `WHERE` (2.5)
+- **Decision:** `gameclock(e)` is the same as `e.t`. `ball(t)` is the ball's `Location` in the frame at `t`. Inside `S WHERE`, `x` and `y` are the position of the player being tested.
+- **Why / forced by:** P01, whose candidate syntax uses `gameclock(r)` and `x > ball.x AT r.t`.
+- **Rejected:** `AT` as a separate keyword (an instant is already an argument of `players` and `ball`).
+- **Status:** proposed by Kevin in type system review. Open to team changes.
+
+### D-044: Angles wrap (2.2)
+- **Decision:** an `Angle` is wrapped to -180deg to 180deg after `+` or `-`; `abs` gives 0deg to 180deg.
+- **Why / forced by:** no corpus pattern needs it yet. Kept so that `angle_from_straight_back` and `45deg` (D-035) have a defined meaning when an angle is added or compared. To confirm with Kieran which pattern they were for.
+- **Rejected:** angles from 0deg to 360deg (350deg versus 10deg looks far apart).
+- **Status:** proposed by Kevin in type system review. Open to team changes.
+
+### D-045: Arguments of a `DEFINE` have declared types (2.6)
+- **Decision:** each argument is written with a type, and a call with another type is rejected.
+- **Why / forced by:** D-035 catches unit mistakes; a helper with untyped arguments would let them back in.
+- **Rejected:** types inferred from the body (errors point at the body, not the call).
+- **Status:** proposed by Kevin in type system review. Open to team changes. Spelling is for section 3.
