@@ -1,0 +1,35 @@
+-- P30 offside to onside (rough draft; syntax not final)
+--
+-- Source: "A player has performed a movement to receive the ball in front of
+-- the opposition final unit, having started in an offside position."
+-- (FIFA Football Language, Movement to receive: Offside to onside)
+--
+-- Choices (placeholders, as P25):
+--   * offside position at the start of the movement: in their half, and ahead
+--     of both the ball and their second-last defender (keeper counts), taken
+--     frame by frame from tracking (offside_position in lib/units.pql). It is
+--     a position, not a flagged offside, so StatsBomb's offside events are not
+--     used
+--   * movement = our player moving back toward our goal (velocity x < 0) at
+--     >= 3 m/s for at least 1 s
+--   * the receipt is by that player, no more than 1 s after the movement ends,
+--     and in front of their final line (closer to our goal than it)
+--   * the player is no longer in an offside position at the receipt
+--
+-- Needs from the language: a named STATE, a test at the start instant of a
+-- state, the ball's position at an instant, second-highest of a set.
+
+INCLUDE lib/units.pql;   -- final_line(t), offside_position(p, t)
+
+DEFINE moving_back(p) AS STATE
+  speed(p) >= 3 m/s AND velocity(p).x < 0 FOR >= 1s;
+
+PATTERN offside_to_onside ON match M:
+  p : player(team = US);
+  m : moving_back(p);
+  r : receipt(team = US, player = p)
+  WHERE m.end <= r.t AND r.t - m.end <= 1s
+    AND offside_position(p, m.start)
+    AND NOT offside_position(p, r.t)
+    AND r.location.x < final_line(r.t)
+  RETURN clip(m.start - 1s, r.t + 2s);

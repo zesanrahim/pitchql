@@ -1,0 +1,23 @@
+-- P32 possession from a free kick (rough draft; syntax not final)
+--
+-- Source: StatsBomb play_pattern 3 "From Free Kick": "The event was part of the
+-- passage of play following a free-kick."
+--
+-- Choices:
+--   * starts at a free kick taken by us: a pass or shot whose restart type is
+--     free kick (the corpus note: this covers shots at goal, crosses into the
+--     box and quick restarts)
+--   * returns every event after it, by either team, until the passage ends
+--   * ends when the opponent takes possession (1.8) or play restarts (throw-in,
+--     free kick, goal kick, kick-off, penalty or a corner), or at the end of
+--     the period. The spec does not say; this is the same rule as P06
+--   * scored against play_pattern = From Free Kick; the query must not read it
+--
+-- Needs from the language: restart type, "until" the first of several things,
+-- returning every event in a span (same shape as P06).
+
+PATTERN possession_from_free_kick ON match M:
+  f : event(team = US, type IN {Pass, Shot}, restart = FreeKick);
+  e : event()* AFTER f
+        UNTIL turnover(from = US) OR event(restart != open_play)
+  RETURN f, e;
