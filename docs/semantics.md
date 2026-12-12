@@ -515,7 +515,7 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 | `p.team` | `Player` | `Role` |
 | `loc.x`, `loc.y` | `Location` | `Distance` (from the centre spot) |
 | `loc IN z` | `Location`, `Zone` | `Truth` |
-| `distance(a, b)` | two `Location`s | `Distance` |
+| `distance(a, b)` | two `Location`s (a `Player` or set member stands for its position at the frame, D-060) | `Distance` |
 | `angle_from_straight_back(e)` | `Event` with an end location | `Angle` |
 | `closing_speed(p, q)` | two `Player`s, at a frame | `Speed` |
 | `players(R, t)` | `Role`, `Instant` | `PlayerSet` |
@@ -1051,3 +1051,9 @@ Template:
 - **Why:** keeps a definite answer from depending on missing data. Closes the open point in 3 and 1.10.
 - **Rejected:** treating unknown as false (loses possible matches); as true (gives a wrong definite).
 - **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-060: A player stands for its position where a Location is expected (2.5)
+- **Decision:** `distance(f, carrier(t))` is allowed: a `Player` or a member of a `PlayerSet` is used as its position at that frame, as an event stands for its instant.
+- **Why / forced by:** P05 "within 5 m of the ball carrier". Without it a tracked player had no way to give a position.
+- **Rejected:** a separate `position(p, t)` function (more to write for the same meaning); using the ball's position instead of the carrier's (changes the pattern).
+- **Status:** confirmed by Kieran in session as a type-rule extension before the freeze; team not yet confirmed.

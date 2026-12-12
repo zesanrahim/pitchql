@@ -78,6 +78,8 @@ def fits(have: str, want: str) -> bool:
         return True
     if want == "Player" and have == "PlayerPos":
         return True
+    if want == "Location" and have in ("Player", "PlayerPos"):   # a player stands for its position at the frame (P05)
+        return True
     return False
 
 
