@@ -1095,3 +1095,9 @@ Template:
 - **Rejected:** running all ten (no time, and no extra evidence); only one run pattern (shows nothing about team shape or lines).
 - **Cost to know about:** the interpreter does not run possession steps (P14) or tracking at all yet. That work is Zesan's (interpreter) and Bashir's (loaders) on Dec 13-14.
 - **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-066: Baselines: six patterns written in full, the rest argued in a table
+- **Decision:** P01, P03, P05, P09, P13 and P27 are written in pandas, MATCH_RECOGNIZE and FlinkCEP, with lines and tokens counted against the PitchQL query. For the other 26 patterns a table says, for each baseline, whether it can express the pattern and which construct decides it.
+- **Why:** answers reviewer question 5. Real length numbers need real code, and 96 programs do not fit in the time left. The six cover repetition, negation, set counts, totals, state over time and lines.
+- **Rejected:** all 96 written (no time, and no engine here to run SQL or Flink); all on paper (no length numbers, and an inexpressibility claim with no attempt behind it).
+- **Status:** confirmed by Kieran in session; team not yet confirmed (Bashir owns the baselines).
