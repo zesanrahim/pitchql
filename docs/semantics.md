@@ -518,6 +518,7 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 | `distance(a, b)` | two `Location`s (a `Player` or set member stands for its position at the frame, D-060) | `Distance` |
 | `angle_from_straight_back(e)` | `Event` with an end location | `Angle` |
 | `closing_speed(p, q)` | two `Player`s, at a frame | `Speed` |
+| `lowest_line(n, gap, min, x OF S)`, `highest_line(...)` | `Number`, `Distance`, `Number`, a coordinate over a `PlayerSet` (D-062) | `Distance` |
 | `position(p, t)` | `Player`, `Instant` (tracking only, D-061) | `Location` |
 | `players(R, t)` | `Role`, `Instant` | `PlayerSet` |
 | `S WHERE condition` | `PlayerSet` | `PlayerSet` |
@@ -1063,4 +1064,10 @@ Template:
 - **Decision:** a new built-in, tracking data only, like `speed` and `velocity`. On 360 data it is unknown, since frames do not identify players (1.3).
 - **Why / forced by:** P14, P15, P25 and P29 test where a specific player is at the start or end of a run. A `Player` had no position, and picking one out of a `PlayerSet` does not work for a named player.
 - **Rejected:** leaving it out (the four patterns lose their core test).
+- **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-062: `lowest_line` and `highest_line` find the lines a team forms (2.5)
+- **Decision:** `lowest_line(n, gap, min, x OF S)` sorts the x values of `S`, joins values whose neighbours are less than `gap` apart into a line, keeps lines of at least `min` players, and gives the mean x of the n-th line counted from the lowest x. `highest_line` counts from the highest x. If there are fewer than n lines it gives none. With unseen players it follows the range rule (D-027), like `lowest` and `highest`.
+- **Why / forced by:** P25-P30 are written in terms of the opposition's unit lines ("in front of the first unit line", "behind the final unit"). FIFA does not publish its method, so `gap` and `min` are placeholders (5 m, 2) kept in `queries/lib/units.pql`.
+- **Rejected:** fixed-size lines such as "the 4 deepest players" (cuts through real lines in a back five or a stretched team); a general `CLUSTER` returning a list of lines (needs a new set-of-numbers type; the two aggregates cover every use in the corpus). P27 checks lines 1 to 4 one by one, because 3.2 cannot loop over lines.
 - **Status:** confirmed by Kieran in session; team not yet confirmed.

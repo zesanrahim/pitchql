@@ -87,6 +87,28 @@ class Matcher(unittest.TestCase):
         self.assertEqual(len(res[0].bindings["b"]), 3)        # D-033: earliest start, all 3 passes
         self.assertEqual(res[0].clip, (1, 0.0, 20.0))
 
+    def test_lines_of_players(self):
+        """D-062: opposition outfield x = -30, -29 | -10, -9, -8 | 20, 21 form three lines."""
+        b = Build()
+        e = b.add("pass", US, 1, (0.0, 0.0), (5.0, 0.0))
+        players = [PlayerPos(US, (float(x), 0.0)) for x in range(-20, -10)]
+        players += [PlayerPos(OPP, (60.0, 0.0), keeper=True)]
+        players += [PlayerPos(OPP, (float(x), 5.0)) for x in (-30, -29, -10, -9, -8, 20, 21)]
+        b.frames[e.id] = Frame("freeze", e.period, e.t, e.location, list(PITCH), players)
+        m = b.match()
+
+        def hit(cond):
+            src = ("PATTERN q ON match M:\n  e : event(team = US)\n  WHERE " + cond +
+                   "\n  RETURN instant(e.t);")
+            return len(self.run_one(m, src))
+        S = "x OF players(OPP, e.t) WHERE NOT keeper"
+        self.assertEqual(hit(f"lowest_line(1, 5m, 2, {S}) >= -29.6m AND lowest_line(1, 5m, 2, {S}) <= -29.4m"), 1)
+        self.assertEqual(hit(f"lowest_line(2, 5m, 2, {S}) >= -9.1m AND lowest_line(2, 5m, 2, {S}) <= -8.9m"), 1)
+        self.assertEqual(hit(f"highest_line(1, 5m, 2, {S}) >= 20.4m AND highest_line(1, 5m, 2, {S}) <= 20.6m"), 1)
+        self.assertEqual(hit(f"highest_line(2, 5m, 2, {S}) >= -9.1m AND highest_line(2, 5m, 2, {S}) <= -8.9m"), 1)
+        self.assertEqual(hit(f"lowest_line(4, 5m, 2, {S}) >= -100m"), 0)      # only 3 lines: none, so false
+        self.assertEqual(hit(f"lowest_line(1, 5m, 3, {S}) >= -9.1m AND lowest_line(1, 5m, 3, {S}) <= -8.9m"), 1)  # min 3 skips the pair at -30
+
     def test_press_trap_window(self):
         self.assertEqual(self.run_one(press_trap_match(regain_t=18.1)), [])
         self.assertEqual(len(self.run_one(press_trap_match(regain_t=18.0))), 1)   # 8 s is inside

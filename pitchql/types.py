@@ -301,6 +301,17 @@ class Checker:
                 return self.err(n, "count takes one argument")
             self.set_type(n.args[0], env)
             return "Number"
+        if f in ("lowest_line", "highest_line"):          # D-062
+            if len(n.args) != 4 or not isinstance(n.args[3], Of):
+                return self.err(n, f"{f}(n, gap, min, measure OF set)")
+            self.expect(n.args[0], env, "Number")
+            self.expect(n.args[1], env, "Distance")
+            self.expect(n.args[2], env, "Number")
+            elem = self.set_type(n.args[3].set, env)
+            m = self.type(n.args[3].measure, {**env, "__self__": elem})
+            if m != "Distance" and m != "Any":
+                self.err(n, f"{f} of a {m}: needs a coordinate (Distance)")
+            return "Distance"
         if f in ("max", "min", "mean", "lowest", "highest"):
             args = n.args
             if f in ("lowest", "highest"):

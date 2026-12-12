@@ -23,7 +23,7 @@ INCLUDE lib/runs.pql;    -- forward_run(p)
 INCLUDE lib/units.pql;   -- final_line(t)
 
 DEFINE moving_away(p) AS STATE
-  speed(p) >= 3 m/s AND velocity(p).x < 0 FOR >= 1s;
+  speed(p) >= 3 m/s AND velocity(p).x < 0 m/s FOR >= 1s;
 
 PATTERN come_and_go ON match M:
   p  : player(team = US);

@@ -22,7 +22,7 @@
 INCLUDE lib/units.pql;   -- final_line(t), offside_position(p, t)
 
 DEFINE moving_back(p) AS STATE
-  speed(p) >= 3 m/s AND velocity(p).x < 0 FOR >= 1s;
+  speed(p) >= 3 m/s AND velocity(p).x < 0 m/s FOR >= 1s;
 
 PATTERN offside_to_onside ON match M:
   p : player(team = US);

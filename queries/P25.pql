@@ -29,6 +29,6 @@ PATTERN in_front_movement ON match M:
   m : moving(p);
   r : receipt(team = US, player = p)
   WHERE m.end <= r.t AND r.t - m.end <= 1s
-    AND p.x(m.start) >= first_line(m.start)
+    AND position(p, m.start).x >= first_line(m.start)
     AND r.location.x < first_line(r.t)
   RETURN clip(m.start - 1s, r.t + 2s);

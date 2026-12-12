@@ -29,12 +29,12 @@ INCLUDE lib/units.pql;   -- final_line(t), second_line(t)
 PATTERN pushing_the_line ON match M:
   p : player(team = US);
   r : forward_run(p)
-  WHERE p.x(r.start) <= last_line(OPP, r.start)
-    AND p.x(r.end)   >  last_line(OPP, r.end)
+  WHERE position(p, r.start).x <= last_line(OPP, r.start)
+    AND position(p, r.end).x   >  last_line(OPP, r.end)
     AND EXISTS d IN players(OPP, r.start)
-          WHERE NOT keeper
+          WHERE (NOT d.keeper
             AND d.x >= final_line(r.start) - 5m
-            AND dist(position(d, r.end), position(p, r.end)) <= 4m
+            AND distance(d, position(p, r.end)) <= 4m)
     AND final_line(r.end) - final_line(r.start) >= 2m
     AND (final_line(r.end) - second_line(r.end))
         - (final_line(r.start) - second_line(r.start)) >= 2m

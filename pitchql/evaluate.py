@@ -477,6 +477,11 @@ class Evaluator:
             raise NeedsTracking(f"{f}() needs 25 Hz tracking")
         if f == "count":
             return self.count_arg(n.args[0], env)
+        if f in ("lowest_line", "highest_line"):          # D-062
+            k = int(self.ev(n.args[0], env).v)
+            gap = self.ev(n.args[1], env).v
+            minn = int(self.ev(n.args[2], env).v)
+            return self.aggregate(f, k, n.args[3], env, (gap, minn))
         if f in ("max", "min", "mean", "lowest", "highest"):
             k = None
             args = n.args
@@ -664,7 +669,7 @@ class Evaluator:
             hi += r is not False
         return Q(lo, "") if lo == hi else Rng(lo, hi, "")
 
-    def aggregate(self, f, k, of: Of, env):
+    def aggregate(self, f, k, of: Of, env, line_opts=None):
         s = self.set_of(of.set, env)
         if s is None or s is UNKNOWN:
             return s
@@ -739,6 +744,21 @@ class Evaluator:
                 return min(vals)
             if f == "mean":
                 return sum(vals) / len(vals)
+            if f in ("lowest_line", "highest_line"):
+                gap, minn = line_opts
+                vs = sorted(vals)
+                lines, cur = [], [vs[0]]
+                for a, b in zip(vs, vs[1:]):          # chain values whose gaps are under `gap`
+                    if b - a < gap:
+                        cur.append(b)
+                    else:
+                        lines.append(cur)
+                        cur = [b]
+                lines.append(cur)
+                means = [sum(c) / len(c) for c in lines if len(c) >= minn]
+                if len(means) < k:
+                    return None
+                return means[k - 1] if f == "lowest_line" else means[-k]
             vs = sorted(vals)
             return vs[k - 1] if f == "lowest" else vs[-k]
 
