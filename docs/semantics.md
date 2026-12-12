@@ -1076,4 +1076,4 @@ Template:
 - **Decision:** `sum` works like `max`, `min` and `mean`, over a `PlayerSet` or a list of events. With unseen players it gives a range (D-027).
 - **Why / forced by:** P03 divides the forward gain of a possession by the total distance the ball travelled. D-052 left `sum` out "until a pattern needs a total"; P03 does.
 - **Rejected:** built-ins `forward_gain(s)` and `ball_travel(s)` (one-off helpers, and they hide how the numbers are made).
-- **Status:** proposed by Claude while rewriting P03, to be approved. Not yet confirmed by Kieran or the team.
+- **Status:** confirmed by Kieran in session; team not yet confirmed.
