@@ -10,7 +10,7 @@ Plain-English rules first, symbols later. One decision per entry: what, why (and
 - [~] Which 25 Hz tracking source: both IDSSE and Metrica, plus StatsBomb for events and 360 (see D-001). [PROPOSED review edit, to be approved]
 - [~] What counts as one possession, and do patterns reset when it changes: defined from controlling events; no reset by default, scoping is opt-in (see 1.8). [PROPOSED, to be approved]
 - [~] Which clock do time windows use: game clock (see 1.7). [PROPOSED by Kieran, to be approved]
-- [ ] Negation over intervals; repetition
+- [~] Negation over intervals and repetition: negation is asked over a window; repetition takes every qualifying event (see 4.2, 4.4). [PROPOSED by Kieran, to be approved]
 - [~] Players outside the 360 `visible_area`: try every placement of the unseen players (see 1.5). [PROPOSED, to be approved] Reviewer asks about lower and upper bounds: see `docs/feedback.md` item 1
 - [~] Press-trap: "ahead of the ball" is measured at the regain (see `queries/P01.pql`). [PROPOSED by Kieran, to be approved]
 - [~] Press-trap: "regain" is a recovery, interception or won tackle; no established control needed (see `queries/P01.pql`). [PROPOSED by Kieran, to be approved]
@@ -602,7 +602,57 @@ Rules for reading it:
 
 **Still open in 3:** how `AFTER` and `BEFORE` attach to a repeated step (the exact point they compare against); whether bridged frames count toward a state's length and whether an unknown frame can be bridged (4 and 1.10); the name clashes in `queries/lib/` (`last_line` is defined twice).
 
-## 4. Semantics
+## 4. Semantics **[PROPOSED by Kieran, to be approved]**
+
+Plain-English rules, one construct at a time. Every condition has a value of true, false or unknown (1.5, 2.3). Section 4 says how those values combine into a match, and which matches are returned.
+
+### 4.1 A step matches an event
+
+A step `s : type(test)` is satisfied by an event `e` when `e` has that type and `test` is true for `e`. The value of the step for `e` is the value of `test` (true, false or unknown, by 1.5). An event whose type the source cannot supply gives unknown (D-019). A step that reads tracking at `e.t` reads the last frame at or before `e.t` (1.7).
+
+### 4.2 Sequences and repetition
+
+**Order.** Candidate events for steps 1..n are chosen so that the event for step k+1 comes after the event for step k in the total order (`period`, `t`, `seq`, 1.7). For a repeated step, "the event" is its whole list: step k+1 must come after the **last** event of the list (D-057). All events of a match are in one period (D-005). Other events may sit between steps (D-034).
+
+**Overrides.** `AFTER x` and `BEFORE y` replace the default for that step only. On a repeated step, `AFTER x` constrains its first event and `BEFORE y` its last (D-058). The step after it still follows its last event.
+
+**Repetition.** A step with minimum `m` binds a list of at least `m` events of that type that pass `test`, all between its neighbours (or its overrides). A repeated step takes **every** qualifying event in that stretch, not a subset (D-033). A `*` step with no events binds an empty list. Conditions that read a list (`first`, `last`, `count`) follow the list's events.
+
+**Unknown inside a list.** An event whose `test` is unknown is *possibly* in the list. The list's count is then a range (lowest: only the true events, highest: true plus unknown), and comparisons on it follow 2.3.
+
+### 4.3 The pattern condition
+
+`WHERE` is evaluated once per candidate match, with three-valued AND, OR and NOT (D-027). A match is **true** if every step is true and the condition is true, **false** if any step or the condition is false, and **unknown** otherwise. False matches are dropped. Unknown matches are kept as *possible* and the analyst may discard them (1.5).
+
+### 4.4 Negation
+
+**Over events.** `NOT EXISTS x : type(test) BETWEEN a AND b` looks at events of that type with `a <= t <= b` by the clock (the window rule, 1.7), so a tied event counts. It is
+- **false** if some event in the window definitely matches (`test` true),
+- **unknown** if none definitely matches but some possibly does (`test` unknown), or if the source cannot supply the type, or the window reaches outside the data,
+- **true** otherwise.
+
+Events in the window are checked whatever their team, so the author names the team in `test` (D-008).
+
+**Over state.** "Never" over a state interval is `NOT` of "holds at some frame", which is the same as "holds at no frame": true if every frame in the window is false, false if any frame is true, unknown otherwise (the mirror of "throughout" in 1.10). Negation is therefore always asked about a window, never about an open-ended future.
+
+### 4.5 State and intervals
+
+A `STATE` definition gives definite and possible intervals (1.10). `FOR >= d` keeps only intervals at least `d` long: the definite ones must be `d` long by definite frames, the possible ones by definite or unknown frames. `BRIDGE g` joins two intervals separated by a gap of at most `g`, where the gap frames are false. An unknown frame is never a gap (it stays part of the possible interval, D-059). An event tests a state at its own time `t` (is `t` inside an interval, 1.10). A state used as a step is an instant: the start of its interval.
+
+### 4.6 Which matches are returned (D-033)
+
+When several matches end at the same event, one is returned: a true match before an unknown one, then the one that starts earliest, then the lowest `seq` for each step in order. Matches that share a start event are reported once, with the earliest ending event. With `FOR side IN {...}`, the pattern runs once per zone (D-039) and each run has its own matches. With `WITHIN POSSESSION`, all steps must fall in one possession (1.8).
+
+### 4.7 Offline and streaming give the same answers
+
+A streaming run sees events and frames in time order and no future frames (Tier-1). The meaning above is written so that this makes no difference to the answer, only to *when* it is known:
+- a match whose last step has arrived and whose conditions use only earlier or equal times is reported at that step;
+- a negation window `[a, b]` is decided only when the clock passes `b`, and a possession-based rule only when the possession closes (1.8). The match is reported then;
+- events tied at the same `t` as the current event are not final until the clock moves past `t`, since the order inside a tie can still change what a window holds (1.7).
+
+An offline run reads the same data in one pass and reports each match with the same truth value. A match is never withdrawn once reported. This is the claim the hand-worked press-trap runs (offline and streaming) are meant to check.
+
+**Still open in 4:** the exact reporting delay for a match that needs both a closing possession and a closing window (the later of the two is assumed); `mean` and `lowest(n)` over a set with unseen players (a range, as in 2.3, not yet written out); whether the "possible" matches should carry a reason (which player was unseen).
 
 ## Decision log
 
@@ -823,7 +873,7 @@ Template:
 - **Decision:** when several matches end at the same event, only one is returned: a true match is preferred to an unknown one, and among those of the same truth value the one that starts earliest. [PROPOSED review edit] Ties on start are broken by the lowest `seq` for each step in order. A repeated step binds every event of that step inside the match. Matches that share a start event are reported once, with the earliest ending event, so two regains in a row do not report one play twice. [PROPOSED review edit]
 - **Why / forced by:** P01. Four build-up passes should give one match, not one each for the last 2, 3 and 4. A longer match that is only unknown must not hide a shorter definite one (1.5).
 - **Rejected:** returning every combination (the same play reported many times); "longest" without regard to truth value.
-- **Open:** section 4 is not written yet, so this rule is a statement of intent until the semantics define it.
+- **Open:** defined in 4.6 [PROPOSED, to be approved].
 - **Status:** proposed by Kieran, to be approved. The truth-value preference, tie rule and share-a-start rule are new.
 
 ### D-034: Other events may fall between steps, and steps may overlap when written so (section 4)
@@ -932,3 +982,21 @@ Template:
 - **Decision:** nothing else (no `b[3]`).
 - **Why:** the drafts need nothing more.
 - **Status:** proposed by Kieran, to be approved.
+
+### D-057: The next step follows the last event of a repeated step (4.2)
+- **Decision:** after a repeated step, the next step must come after the final event of the list in the total order.
+- **Why / forced by:** P01 "presses, then regain".
+- **Rejected:** after the first event (repetitions could overlap the next step; AFTER/BEFORE already cover deliberate overlap).
+- **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-058: On a repeated step, AFTER constrains its first event and BEFORE its last (4.2)
+- **Decision:** `AFTER x` means the first event of the list is after `x`; `BEFORE y` means the last event is before `y`.
+- **Why / forced by:** P01 presses start during the build-up and end before the back-pass. Closes the open point in 3.
+- **Rejected:** comparing every event (stricter, no pattern needs it).
+- **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-059: Unknown frames are never bridged and never break a possible interval (4.5)
+- **Decision:** `BRIDGE g` closes only gaps of false frames. Unknown frames stay inside the possible interval and never inside a definite one.
+- **Why:** keeps a definite answer from depending on missing data. Closes the open point in 3 and 1.10.
+- **Rejected:** treating unknown as false (loses possible matches); as true (gives a wrong definite).
+- **Status:** confirmed by Kieran in session; team not yet confirmed.
