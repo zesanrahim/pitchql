@@ -41,7 +41,7 @@ Answers reviewer question 5 for P02, P04, P06, P07, P08, P10, P11, P12, P14-P26,
 | P25 movement in front of line | Y (code) | P | P | St, Geo (unit lines); position at a time |
 | P26 in-to-out movement | Y (code) | P | P | St, Geo (unit lines, team shape) |
 | P28 come and go | Y (code) | P | P | St (two states one after the other, no gap) |
-| P29 pushing the line | Y (code) | P | P | St, Geo (lines before and after), U-free on tracking |
+| P29 pushing the line | Y (code) | P | P | St, Geo (lines before and after); tracking data, so no unseen players |
 | P30 offside to onside | Y (code) | P | P | St, Geo (second-last defender at two instants) |
 | P31 pushing on | Y (code) | Y | P | pass, pressure, receipt within 8 s; distance test on a column |
 | P32 possession from free kick | Y (code) | P | P | Pos: the end of the possession |
@@ -49,6 +49,6 @@ Answers reviewer question 5 for P02, P04, P06, P07, P08, P10, P11, P12, P14-P26,
 ## What this says
 - **A pattern language is enough for 3 patterns** (P07, P12, and P31 in MR): single events with a comparison, or a short plain sequence.
 - **Nothing is flatly inexpressible in pandas**, because it is general code. What it loses is the unknown (U) and the clock-only window rule (Tie).
-- **Two patterns cannot be said in MR or FlinkCEP at all without changing them:** P17 (looking back and forward from one event) and, in practice, anything that compares two states. The rest need the hard part done outside the pattern.
+- **Only P17 is marked N** for MR and FlinkCEP: it looks back and forward from one event. Everything else is P, meaning the hard part is done outside the pattern.
 - **The pattern in every "P" row:** possession, geometry, and states come in as precomputed columns. PitchQL says them inside the query. That is the comparison the evaluation is about.
 - **Not checked:** none of this was run. A reviewer, or Bashir, should check the P and N calls against the written baselines before the writeup uses them.
