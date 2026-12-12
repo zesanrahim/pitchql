@@ -10,7 +10,7 @@ Plain-English rules first, symbols later. One decision per entry: what, why (and
 - [~] Which 25 Hz tracking source: both IDSSE and Metrica, plus StatsBomb for events and 360 (see D-001). [PROPOSED review edit, to be approved]
 - [~] What counts as one possession, and do patterns reset when it changes: defined from controlling events; no reset by default, scoping is opt-in (see 1.8). [PROPOSED, to be approved]
 - [~] Which clock do time windows use: game clock (see 1.7). [PROPOSED by Kieran, to be approved]
-- [ ] Negation over intervals; repetition
+- [~] Negation over intervals and repetition: negation is asked over a window; repetition takes every qualifying event (see 4.2, 4.4). [PROPOSED by Kieran, to be approved]
 - [~] Players outside the 360 `visible_area`: try every placement of the unseen players (see 1.5). [PROPOSED, to be approved] Reviewer asks about lower and upper bounds: see `docs/feedback.md` item 1
 - [~] Press-trap: "ahead of the ball" is measured at the regain (see `queries/P01.pql`). [PROPOSED by Kieran, to be approved]
 - [~] Press-trap: "regain" is a recovery, interception or won tackle; no established control needed (see `queries/P01.pql`). [PROPOSED by Kieran, to be approved]
@@ -499,8 +499,8 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 
 A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds a `List<Event>` in event order.
 - A field cannot be read from a list: `b.location` is rejected.
-- Write which one is meant: `b.first`, `b.last`, `ALL x IN b: ...`, `ANY x IN b: ...`, `count(b)`.
-- On an empty list, `first` and `last` are none, `ALL` is true and `ANY` is false.
+- Write which one is meant: `b.first`, `b.last`, `ALL x IN b WHERE ...`, `EXISTS x IN b WHERE ...`, `count(b)`. [`ANY` renamed `EXISTS`, D-051]
+- On an empty list, `first` and `last` are none, `ALL` is true and `EXISTS` is false.
 
 ### 2.5 Operations
 
@@ -515,9 +515,11 @@ A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds
 | `p.team` | `Player` | `Role` |
 | `loc.x`, `loc.y` | `Location` | `Distance` (from the centre spot) |
 | `loc IN z` | `Location`, `Zone` | `Truth` |
-| `distance(a, b)` | two `Location`s | `Distance` |
+| `distance(a, b)` | two `Location`s (a `Player` or set member stands for its position at the frame, D-060) | `Distance` |
 | `angle_from_straight_back(e)` | `Event` with an end location | `Angle` |
 | `closing_speed(p, q)` | two `Player`s, at a frame | `Speed` |
+| `lowest_line(n, gap, min, x OF S)`, `highest_line(...)` | `Number`, `Distance`, `Number`, a coordinate over a `PlayerSet` (D-062) | `Distance` |
+| `position(p, t)` | `Player`, `Instant` (tracking only, D-061) | `Location` |
 | `players(R, t)` | `Role`, `Instant` | `PlayerSet` |
 | `S WHERE condition` | `PlayerSet` | `PlayerSet` |
 | `count(S)`, `count(L)` | `PlayerSet` or `List` | `Number` |
@@ -566,9 +568,114 @@ None and unknown values are not errors (2.3), so they never appear in this table
 
 **Still open in 2:** the meaning and final spelling of the interval operations (1.10, section 3), and negation and repetition over intervals (1.10, section 4).
 
-## 3. Abstract syntax
+## 3. Syntax **[PROPOSED by Kieran, to be approved]**
 
-## 4. Semantics
+Syntax follows what the corpus patterns and the semantics need, not the shape of the English sentences they came from (D-046). Two parts: **3.1** says what a pattern is made of (the constructs); section 4 gives each construct its meaning. **3.2** says how an analyst writes each construct. 3.2 can change without invalidating section 4.
+
+### 3.1 Abstract syntax
+
+```
+Pattern    = { name, scope, sides?, steps : [Step], condition : Truth, result : Result }
+scope      = Any | WithinPossession                          -- D-054
+sides      = (var, [Zone])                                   -- run once per zone (D-039)
+
+Step       = { name, type : EventType, test : Truth, min : Number, after?, before? }
+             -- min = 1 for a plain step, n for {n,}, 1 for +, 0 for *;  no maximum (D-049)
+             -- a step with min = 1 and no repeat binds an Event, any repeat binds a List<Event> (2.4)
+             -- after, before : Instant   (override of the default order, D-047)
+
+Truth      = Compare(Value, op, Value) | In(Location, Zone)
+           | And(Truth, Truth) | Or(Truth, Truth) | Not(Truth)
+           | Count(Set, op, Number) | Exists(var, Set, Truth) | All(var, Set, Truth)   -- D-051
+           | Absent(type, test, from : Instant, to : Instant)                            -- D-050
+
+Value      = Literal(number, unit) | Part(step, part) | Call(builtin, [Value])
+             | Agg(max | min | mean, Value over Set) | Pick(lowest | highest, n, Value over Set)   -- D-052
+part       = t | first | last | start | end | field
+Set        = players(Role, Instant) | List<Event> | Set filtered by Truth
+
+Definition = { name, params, body : Value | Set | Truth | State }                       -- D-053
+State      = { test : Truth, min_length : Duration, bridge? : Duration }
+
+Result     = Clip(Instant, Instant) | At(Instant) | Steps([name])                       -- D-055
+```
+
+Built-in calls (D-053): `players`, `gameclock`, `distance`, `speed`, `velocity`, `angle_from_straight_back`, `possession`, `same_possession`, `carrier`, `has_ball`, `keeper`, `next`, `prev`, `abs`. Everything tactical (`regain`, `turnover`, `last_line`, `behind`, `forward_run`, `width`) is a `Definition` in the shared library, `queries/lib/`.
+
+### 3.2 Concrete syntax
+
+```
+pattern  ::= "PATTERN" name "ON match" var ["WITHIN POSSESSION"] ["FOR" var "IN" "{" zone ("," zone)* "}"] ":"
+             step+ ["WHERE" truth] "RETURN" result ";"
+step     ::= name ":" type "(" test ")" [repeat] ["AFTER" instant] ["BEFORE" instant] ";"
+repeat   ::= "+" | "*" | "{" number ",}"
+truth    ::= truth ("AND" | "OR") truth | "NOT" truth | comparison | value "IN" zone
+           | "count(" set ")" op number
+           | "EXISTS" var "IN" set "WHERE" truth | "ALL" var "IN" set "WHERE" truth
+           | "NOT EXISTS" var ":" type "(" test ")" "BETWEEN" instant "AND" instant
+result   ::= "clip(" instant "," instant ")" | "instant(" instant ")" | name ("," name)*
+define   ::= "DEFINE" name "(" params ")" "AS" (expression | "STATE" truth "FOR >=" duration ["BRIDGE" duration]) ";"
+```
+
+Rules for reading it:
+- **Order (D-047).** Steps happen in the order written. `AFTER` and `BEFORE` override that for a step, as for the presses in P01.
+- **Where a condition goes (D-048).** A test on one event is written in the step's brackets. A test that compares steps, or counts, goes in `WHERE`.
+- **Naming a step's parts (D-056).** `.t`, `.first`, `.last`, `.start`, `.end`, and `next(x)`, `prev(x)`. Nothing else.
+- **Units (D-035).** Every number carries its unit, as in 2.2.
+
+**Still open in 3:** how `AFTER` and `BEFORE` attach to a repeated step (the exact point they compare against); whether bridged frames count toward a state's length and whether an unknown frame can be bridged (4 and 1.10); the name clashes in `queries/lib/` (`last_line` is defined twice).
+
+## 4. Semantics **[PROPOSED by Kieran, to be approved]**
+
+Plain-English rules, one construct at a time. Every condition has a value of true, false or unknown (1.5, 2.3). Section 4 says how those values combine into a match, and which matches are returned.
+
+### 4.1 A step matches an event
+
+A step `s : type(test)` is satisfied by an event `e` when `e` has that type and `test` is true for `e`. The value of the step for `e` is the value of `test` (true, false or unknown, by 1.5). An event whose type the source cannot supply gives unknown (D-019). A step that reads tracking at `e.t` reads the last frame at or before `e.t` (1.7).
+
+### 4.2 Sequences and repetition
+
+**Order.** Candidate events for steps 1..n are chosen so that the event for step k+1 comes after the event for step k in the total order (`period`, `t`, `seq`, 1.7). For a repeated step, "the event" is its whole list: step k+1 must come after the **last** event of the list (D-057). All events of a match are in one period (D-005). Other events may sit between steps (D-034).
+
+**Overrides.** `AFTER x` and `BEFORE y` replace the default for that step only. On a repeated step, `AFTER x` constrains its first event and `BEFORE y` its last (D-058). The step after it still follows its last event.
+
+**Repetition.** A step with minimum `m` binds a list of at least `m` events of that type that pass `test`, all between its neighbours (or its overrides). A repeated step takes **every** qualifying event in that stretch, not a subset (D-033). A `*` step with no events binds an empty list. Conditions that read a list (`first`, `last`, `count`) follow the list's events.
+
+**Unknown inside a list.** An event whose `test` is unknown is *possibly* in the list. The list's count is then a range (lowest: only the true events, highest: true plus unknown), and comparisons on it follow 2.3.
+
+### 4.3 The pattern condition
+
+`WHERE` is evaluated once per candidate match, with three-valued AND, OR and NOT (D-027). A match is **true** if every step is true and the condition is true, **false** if any step or the condition is false, and **unknown** otherwise. False matches are dropped. Unknown matches are kept as *possible* and the analyst may discard them (1.5).
+
+### 4.4 Negation
+
+**Over events.** `NOT EXISTS x : type(test) BETWEEN a AND b` looks at events of that type with `a <= t <= b` by the clock (the window rule, 1.7), so a tied event counts. It is
+- **false** if some event in the window definitely matches (`test` true),
+- **unknown** if none definitely matches but some possibly does (`test` unknown), or if the source cannot supply the type, or the window reaches outside the data,
+- **true** otherwise.
+
+Events in the window are checked whatever their team, so the author names the team in `test` (D-008).
+
+**Over state.** "Never" over a state interval is `NOT` of "holds at some frame", which is the same as "holds at no frame": true if every frame in the window is false, false if any frame is true, unknown otherwise (the mirror of "throughout" in 1.10). Negation is therefore always asked about a window, never about an open-ended future.
+
+### 4.5 State and intervals
+
+A `STATE` definition gives definite and possible intervals (1.10). `FOR >= d` keeps only intervals at least `d` long: the definite ones must be `d` long by definite frames, the possible ones by definite or unknown frames. `BRIDGE g` joins two intervals separated by a gap of at most `g`, where the gap frames are false. An unknown frame is never a gap (it stays part of the possible interval, D-059). An event tests a state at its own time `t` (is `t` inside an interval, 1.10). A state used as a step is an instant: the start of its interval.
+
+### 4.6 Which matches are returned (D-033)
+
+When several matches end at the same event, one is returned: a true match before an unknown one, then the one that starts earliest, then the lowest `seq` for each step in order. Matches that share a start event are reported once, with the earliest ending event. With `FOR side IN {...}`, the pattern runs once per zone (D-039) and each run has its own matches. With `WITHIN POSSESSION`, all steps must fall in one possession (1.8).
+
+### 4.7 Offline and streaming give the same answers
+
+A streaming run sees events and frames in time order and no future frames (Tier-1). The meaning above is written so that this makes no difference to the answer, only to *when* it is known:
+- a match whose last step has arrived and whose conditions use only earlier or equal times is reported at that step;
+- a negation window `[a, b]` is decided only when the clock passes `b`, and a possession-based rule only when the possession closes (1.8). The match is reported then;
+- events tied at the same `t` as the current event are not final until the clock moves past `t`, since the order inside a tie can still change what a window holds (1.7).
+
+An offline run reads the same data in one pass and reports each match with the same truth value. A match is never withdrawn once reported. This is the claim the hand-worked press-trap runs (offline and streaming) are meant to check.
+
+**Still open in 4:** the exact reporting delay for a match that needs both a closing possession and a closing window (the later of the two is assumed); `mean` and `lowest(n)` over a set with unseen players (a range, as in 2.3, not yet written out); whether the "possible" matches should carry a reason (which player was unseen).
 
 ## Decision log
 
@@ -789,7 +896,7 @@ Template:
 - **Decision:** when several matches end at the same event, only one is returned: a true match is preferred to an unknown one, and among those of the same truth value the one that starts earliest. [PROPOSED review edit] Ties on start are broken by the lowest `seq` for each step in order. A repeated step binds every event of that step inside the match. Matches that share a start event are reported once, with the earliest ending event, so two regains in a row do not report one play twice. [PROPOSED review edit]
 - **Why / forced by:** P01. Four build-up passes should give one match, not one each for the last 2, 3 and 4. A longer match that is only unknown must not hide a shorter definite one (1.5).
 - **Rejected:** returning every combination (the same play reported many times); "longest" without regard to truth value.
-- **Open:** section 4 is not written yet, so this rule is a statement of intent until the semantics define it.
+- **Open:** defined in 4.6 [PROPOSED, to be approved].
 - **Status:** proposed by Kieran, to be approved. The truth-value preference, tie rule and share-a-start rule are new.
 
 ### D-034: Other events may fall between steps, and steps may overlap when written so (section 4)
@@ -865,3 +972,108 @@ Template:
 - **Why / forced by:** D-035 catches unit mistakes; a helper with untyped arguments would let them back in.
 - **Rejected:** types inferred from the body (errors point at the body, not the call).
 - **Status:** proposed by Kevin in type system review. Open to team changes. Spelling is for section 3.
+
+### D-046: Syntax follows the corpus and the semantics, not English sentence shape (3)
+- **Decision:** section 3 is split into 3.1 abstract syntax (the constructs) and 3.2 concrete syntax (how they are typed). Section 4 gives meaning to 3.1 only.
+- **Why / forced by:** the professor's advice that only the abstract syntax is the contribution and concrete syntax can change; feedback item 6 (a shared core AST).
+- **Rejected:** one grammar that mixes the two.
+- **Status:** proposed by Kieran, to be approved.
+
+### D-047: Steps happen in the order written; AFTER and BEFORE override (3.2)
+- **Decision:** step `n + 1` follows step `n` by default. `AFTER x` and `BEFORE y` replace that for one step.
+- **Why / forced by:** nearly every pattern is a sequence; P01's presses overlap the build-up, so they need the override.
+- **Rejected:** no default order (every step would need an `AFTER`).
+- **Status:** proposed by Kieran, to be approved. What "follows" compares exactly (start, end) is open for section 4.
+
+### D-048: Tests on one event go in the step; tests across steps go in WHERE (3.2)
+- **Decision:** `b : pass(team = OPP, location IN LeftBuildupThird@OPP)` for one event; `WHERE gameclock(r) - gameclock(bp) <= 8s` for several.
+- **Why:** a step line says what it is on its own.
+- **Rejected:** every condition in `WHERE`.
+- **Status:** proposed by Kieran, to be approved.
+
+### D-049: Repetition is `+`, `*` or `{n,}` (3.1, 3.2)
+- **Decision:** a step has a minimum count and no maximum. `+` is `{1,}` and `*` is `{0,}`.
+- **Why / forced by:** all repetition in P01 to P24 uses these three.
+- **Rejected:** `{n}` and `{n,m}` (no pattern needs them; they can be added later).
+- **Status:** proposed by Kieran, to be approved.
+
+### D-050: "No such event" has one form: NOT EXISTS ... BETWEEN (3.1, 3.2)
+- **Decision:** `NOT EXISTS x : type(test) BETWEEN a AND b`. P05's `NOT within 10s after restart(...)` becomes `BETWEEN r - 10s AND r`.
+- **Why / forced by:** P05, P13, P17, P20 each wrote it a different way.
+- **Rejected:** several spellings.
+- **Status:** proposed by Kieran, to be approved. Negation over intervals (1.10) is still open.
+
+### D-051: Three quantifiers: count, EXISTS, ALL (3.1, 2.4)
+- **Decision:** `count(set) op n`, `EXISTS x IN set WHERE ...`, `ALL x IN set WHERE ...`. `ANY` is dropped (same as `EXISTS`); 2.4 updated.
+- **Why:** these cover "at least three", "some", "every" and "none" (`count = 0`).
+- **Status:** proposed by Kieran, to be approved.
+
+### D-052: Aggregates are max, min, mean, lowest(n), highest(n) (3.1); `sum` added by D-063
+- **Decision:** no `sum`.
+- **Why:** the drafts use these five; `mean` needs no `sum` written by the author.
+- **Rejected:** `sum` for now (add if a pattern needs a total).
+- **Status:** proposed by Kieran, to be approved.
+
+### D-053: One shape for helpers; the core language has only data-level built-ins (3.1, 3.2)
+- **Decision:** `DEFINE name(inputs) AS expression;` for every helper. `AS STATE test FOR >= d [BRIDGE g]` for things that hold over time; `BRIDGE` is optional. Built-ins are only what the data model defines (see 3.1); tactical helpers live in `queries/lib/`.
+- **Why:** the frozen core stays small; tactical definitions can change after the freeze.
+- **Rejected:** a separate keyword per helper kind; putting `regain`, `last_line` and the like in the core.
+- **Status:** proposed by Kieran, to be approved. The numbers in `lib/runs.pql` (5.5 m/s, 1 s, 0.2 s) are our choices.
+
+### D-054: Possession scoping and side variables are optional header parts (3.2)
+- **Decision:** `PATTERN name ON match M [WITHIN POSSESSION] [FOR var IN {...}]`. No clause means the pattern may cross a possession change (D-029).
+- **Why / forced by:** P01 and P02 cross changes; P18, P20 and P23 do not; P04 needs both sides.
+- **Rejected:** scoping by default.
+- **Status:** proposed by Kieran, to be approved.
+
+### D-055: A pattern returns a clip, an instant, or named steps (3.1)
+- **Decision:** `clip(a, b)`, `instant(t)`, or one or more step names. Every match also carries its truth value and its bindings.
+- **Why:** the forms the drafts use.
+- **Status:** proposed by Kieran, to be approved.
+
+### D-056: A step's parts are `.t`, `.first`, `.last`, `.start`, `.end`, `next`, `prev` (3.1)
+- **Decision:** nothing else (no `b[3]`).
+- **Why:** the drafts need nothing more.
+- **Status:** proposed by Kieran, to be approved.
+
+### D-057: The next step follows the last event of a repeated step (4.2)
+- **Decision:** after a repeated step, the next step must come after the final event of the list in the total order.
+- **Why / forced by:** P01 "presses, then regain".
+- **Rejected:** after the first event (repetitions could overlap the next step; AFTER/BEFORE already cover deliberate overlap).
+- **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-058: On a repeated step, AFTER constrains its first event and BEFORE its last (4.2)
+- **Decision:** `AFTER x` means the first event of the list is after `x`; `BEFORE y` means the last event is before `y`.
+- **Why / forced by:** P01 presses start during the build-up and end before the back-pass. Closes the open point in 3.
+- **Rejected:** comparing every event (stricter, no pattern needs it).
+- **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-059: Unknown frames are never bridged and never break a possible interval (4.5)
+- **Decision:** `BRIDGE g` closes only gaps of false frames. Unknown frames stay inside the possible interval and never inside a definite one.
+- **Why:** keeps a definite answer from depending on missing data. Closes the open point in 3 and 1.10.
+- **Rejected:** treating unknown as false (loses possible matches); as true (gives a wrong definite).
+- **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-060: A player stands for its position where a Location is expected (2.5)
+- **Decision:** `distance(f, carrier(t))` is allowed: a `Player` or a member of a `PlayerSet` is used as its position at that frame, as an event stands for its instant.
+- **Why / forced by:** P05 "within 5 m of the ball carrier". Without it a tracked player had no way to give a position.
+- **Rejected:** a separate `position(p, t)` function (more to write for the same meaning); using the ball's position instead of the carrier's (changes the pattern).
+- **Status:** confirmed by Kieran in session as a type-rule extension before the freeze; team not yet confirmed.
+
+### D-061: `position(p, t)` gives a named player's position at an instant (2.5)
+- **Decision:** a new built-in, tracking data only, like `speed` and `velocity`. On 360 data it is unknown, since frames do not identify players (1.3).
+- **Why / forced by:** P14, P15, P25 and P29 test where a specific player is at the start or end of a run. A `Player` had no position, and picking one out of a `PlayerSet` does not work for a named player.
+- **Rejected:** leaving it out (the four patterns lose their core test).
+- **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-062: `lowest_line` and `highest_line` find the lines a team forms (2.5)
+- **Decision:** `lowest_line(n, gap, min, x OF S)` sorts the x values of `S`, joins values whose neighbours are less than `gap` apart into a line, keeps lines of at least `min` players, and gives the mean x of the n-th line counted from the lowest x. `highest_line` counts from the highest x. If there are fewer than n lines it gives none. With unseen players it follows the range rule (D-027), like `lowest` and `highest`.
+- **Why / forced by:** P25-P30 are written in terms of the opposition's unit lines ("in front of the first unit line", "behind the final unit"). FIFA does not publish its method, so `gap` and `min` are placeholders (5 m, 2) kept in `queries/lib/units.pql`.
+- **Rejected:** fixed-size lines such as "the 4 deepest players" (cuts through real lines in a back five or a stretched team); a general `CLUSTER` returning a list of lines (needs a new set-of-numbers type; the two aggregates cover every use in the corpus). P27 checks lines 1 to 4 one by one, because 3.2 cannot loop over lines.
+- **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-063: `sum(measure OF set)` is an aggregate (3.1, 2.5)
+- **Decision:** `sum` works like `max`, `min` and `mean`, over a `PlayerSet` or a list of events. With unseen players it gives a range (D-027).
+- **Why / forced by:** P03 divides the forward gain of a possession by the total distance the ball travelled. D-052 left `sum` out "until a pattern needs a total"; P03 does.
+- **Rejected:** built-ins `forward_gain(s)` and `ball_travel(s)` (one-off helpers, and they hide how the numbers are made).
+- **Status:** confirmed by Kieran in session; team not yet confirmed.

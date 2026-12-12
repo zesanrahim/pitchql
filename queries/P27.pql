@@ -1,0 +1,27 @@
+-- P27 penetrative action (line break) (rough draft; syntax not final)
+--
+-- Source: "Penetrative actions include passes, crosses or ball progressions
+-- that break the lines of the opposing team. This can be achieved by going
+-- through a line, around it or over it." (FIFA Football Language)
+--
+-- Choices (written with breaks_line in lib/units.pql: the lines are numbered
+-- from our goal and up to 4 are checked, since 3.2 cannot loop over lines):
+--   * a pass, cross or carry by us (a "ball progression" is a carry)
+--   * it breaks a line when the line's x lies between the start and the end of
+--     the action in x. That covers "through" and "over" together; FIFA's three
+--     modes are not told apart, and "around" (past the edge of a narrow shape)
+--     is not matched on its own, only when the action still crosses a line in x
+--   * lines come from clustering the 360 frame at the event (lib/units.pql)
+--     with at least 2 players each; unseen players make each line a range
+--     (D-027), so the answer can be unknown
+--   * one or more lines broken; FIFA also counts how many, not needed to match
+--
+-- Needs from the language: end location of an event, a set quantifier over
+-- lines, comparing a point with a range.
+
+INCLUDE lib/units.pql;   -- breaks_line(e, k)
+
+PATTERN line_break ON match M:
+  e : event(team = US, type IN {pass, cross, carry})
+  WHERE breaks_line(e, 1) OR breaks_line(e, 2) OR breaks_line(e, 3) OR breaks_line(e, 4)
+  RETURN clip(e.t - 3s, e.t + 3s);

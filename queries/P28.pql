@@ -1,0 +1,36 @@
+-- P28 come and go (rough draft; syntax not final)
+--
+-- Source: "A player has performed a movement away from the opposition final
+-- unit towards their own goal before turning and then making a countermovement
+-- to receive the ball in behind. The movements must be continuous."
+-- (FIFA Football Language, Movement to receive: Come and go)
+--
+-- Choices (placeholders, as P25):
+--   * movement away = our player moving toward our own goal (velocity x < 0)
+--     at >= 3 m/s for at least 1 s
+--   * countermovement = forward_run from lib/runs.pql (the same run as P14,
+--     so "in behind" means the same thing)
+--   * continuous = the countermovement starts no more than 0.5 s after the
+--     first movement ends
+--   * the receipt is by that player, beyond their last line, during the
+--     countermovement or up to 1 s after it
+--   * the last line is taken at the receipt, from lib/units.pql
+--
+-- Needs from the language: two named STATEs one after the other (the second
+-- starting where the first ends, within a gap), a receipt tied to a run.
+
+INCLUDE lib/runs.pql;    -- forward_run(p)
+INCLUDE lib/units.pql;   -- final_line(t)
+
+DEFINE moving_away(p) AS STATE
+  speed(p) >= 3 m/s AND velocity(p).x < 0 m/s FOR >= 1s;
+
+PATTERN come_and_go ON match M:
+  p  : player(team = US);
+  m1 : moving_away(p);
+  m2 : forward_run(p);
+  r  : receipt(team = US, player = p)
+  WHERE m2.start >= m1.end AND m2.start - m1.end <= 0.5s
+    AND r.t >= m2.start AND r.t <= m2.end + 1s
+    AND r.location.x > final_line(r.t)
+  RETURN clip(m1.start - 1s, r.t + 2s);

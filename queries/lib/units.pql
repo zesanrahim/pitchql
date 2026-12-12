@@ -1,0 +1,47 @@
+-- Shared lines of players ("units") and team shape for P25-P30 (rough draft;
+-- syntax not final). Canonical metres, US view: x grows toward their goal (1.9).
+--
+-- FIFA clusters players into lines with an algorithm it does not publish, so
+-- this is our own placeholder. Change numbers here, never in one file only.
+--
+--   * a unit line = outfield players of one team whose x values are chained
+--     with gaps under 5 m, and at least 2 players (FIFA: a line needs 2+).
+--     The line's x is the mean x of its players. Keepers are left out
+--   * their lines seen from us: first_line = the line nearest our goal (lowest
+--     x), final_line = the one nearest their goal (highest x, so it is the
+--     same number as last_line in runs.pql, but built from units)
+--   * team shape = the box from first_line to final_line in x, and in y out to
+--     the two widest players of the final unit (FIFA's width rule)
+--   * "in front of" a line = closer to our goal than it (lower x)
+--   * players the 360 frame does not show can add or remove a unit, so every
+--     line is a range there (D-027). Tracking sources show everyone
+--
+-- Written with lowest_line / highest_line (D-062): the n-th line counted from the
+-- lowest or highest x, as the mean x of the line.
+--
+-- Includes no other file. last_line is defined in runs.pql, not here.
+
+DEFINE first_line(t)  AS lowest_line(1, 5m, 2, x OF players(OPP, t) WHERE NOT keeper);
+DEFINE final_line(t)  AS highest_line(1, 5m, 2, x OF players(OPP, t) WHERE NOT keeper);
+DEFINE second_line(t) AS highest_line(2, 5m, 2, x OF players(OPP, t) WHERE NOT keeper);
+
+-- widest two players of the final unit, as a half-width in y
+DEFINE shape_halfwidth(t) AS
+  max(abs(y) OF players(OPP, t) WHERE NOT keeper AND x >= final_line(t) - 5m);
+
+DEFINE in_shape(pt, t) AS
+  pt.x >= first_line(t) AND pt.x <= final_line(t) AND abs(pt.y) <= shape_halfwidth(t);
+
+-- their last defender and the second-last one (keeper counts), for offside
+DEFINE second_last_defender(t) AS highest(2, x OF players(OPP, t));
+
+-- offside position of our player p at t: in their half, and ahead of both the
+-- ball and the second-last defender (the Laws of the Game test, no timing)
+DEFINE offside_position(p, t) AS
+  position(p, t).x > 0m AND position(p, t).x > ball(t).x AND position(p, t).x > second_last_defender(t);
+
+-- a pass, cross or carry breaks line k (counted from our goal) when it starts
+-- before the line and ends beyond it. Up to 4 lines are checked; a line that
+-- does not exist gives none, so the condition is false
+DEFINE breaks_line(e, k) AS
+  e.location.x < lowest_line(k, 5m, 2, x OF players(OPP, e.t) WHERE NOT keeper) AND e.end_location.x > lowest_line(k, 5m, 2, x OF players(OPP, e.t) WHERE NOT keeper);

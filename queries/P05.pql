@@ -16,7 +16,8 @@
 --   * engage: within 5 m of the opponent with the ball and closing at 2 m/s or
 --     more; none of them does this while the ball is in the opponent's half
 --   * must hold for at least 3 s
---   * not within 10 s after a corner, free kick or penalty against us
+--   * not within 10 s after a corner, free kick or penalty against us: checked
+--     only at the start of the block, not at every frame of it (limitation)
 --
 -- Limitations: the numbers are ours, not from the source. Playing positions
 -- are not used, so defenders and midfielders are not told apart.
@@ -25,15 +26,22 @@
 -- length, ordering players by x, counting, "none of" over a set and over time,
 -- closing speed, who has the ball in a tracking frame, time since a restart.
 
-PATTERN low_block ON match M:
-  i : interval(at_least 3s) WHERE THROUGHOUT i:
-        possession.team = OPP
-    AND deepest(US).x <= -32.5m                          -- 20 m from goal line
-    AND deepest(US, 3).x_spread <= 5m
-    AND count(players(US) WHERE x <= deepest(US).x + 15m) >= 7
-    AND NOT (ball.x > 0 AND EXISTS f IN players(US) WHERE
-               f.x > deepest(US).x + 15m
-           AND distance(f, carrier(t)) <= 5m
-           AND closing_speed(f, carrier(t)) >= 2 m/s)
-    AND NOT within 10s after restart(team = OPP, type IN {Corner, FreeKick, Penalty})
-  RETURN i;
+DEFINE deepest_x(R, t) AS min(x OF players(R, t) WHERE NOT keeper);
+
+DEFINE low_block(R) AS STATE
+      has_ball(OPP)
+  AND deepest_x(R, t) <= -32.5m
+  AND max(x OF players(R, t) WHERE NOT keeper AND x <= lowest(3, x OF players(R, t) WHERE NOT keeper))
+        - deepest_x(R, t) <= 5m
+  AND count(players(R, t) WHERE NOT keeper AND x <= deepest_x(R, t) + 15m) >= 7
+  AND NOT (ball(t).x > 0m AND EXISTS f IN players(R, t) WHERE
+             (NOT f.keeper AND f.x > deepest_x(R, t) + 15m
+              AND distance(f, carrier(t)) <= 5m
+              AND closing_speed(f, carrier(t)) >= 2 m/s))
+  FOR >= 3s;
+
+PATTERN low_block_pattern ON match M:
+  m : low_block(US)
+  WHERE NOT EXISTS r : event(team = OPP, restart IN {corner, free_kick, penalty})
+          BETWEEN m.start - 10s AND m.start
+  RETURN m;

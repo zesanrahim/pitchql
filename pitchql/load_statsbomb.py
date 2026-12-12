@@ -33,6 +33,10 @@ WON = {"Won", "Success", "Success In Play", "Success Out", "Complete", "Goal"}
 LOST = {"Lost", "Lost In Play", "Lost Out", "Incomplete", "Out", "Pass Offside",
         "Unknown", "Injury Clearance", "Aerial Lost"}
 RED = {"Red Card", "Second Yellow"}
+# goalkeeper outcomes after which the keeper's team has the ball (for 1.8 controlling events)
+KEEPER_HOLDS = {"Success", "Claim", "In Play Safe", "Saved Twice", "Collected Twice"}
+KEEPER_LOSES = {"In Play Danger", "Touched Out", "No Touch", "Fail", "Clear", "Touched In"}
+DETAIL_KEY = {"Goal Keeper": "goalkeeper"}
 ACTOR_TOL = 3.0          # StatsBomb units; actor must sit this close to the event location
 CLOCK_JUMP = 60.0        # a timestamp this far before the previous one (same period) is a data error
 
@@ -64,6 +68,10 @@ def _outcome(e: dict, detail: dict) -> Optional[str]:
     name = (detail.get("outcome") or {}).get("name")
     if tn in ("Pass", "Ball Receipt*"):
         return "failed" if name else "succeeded"
+    if tn == "Shot":
+        return "succeeded" if name == "Goal" else "failed" if name else None
+    if tn == "Goal Keeper":
+        return "succeeded" if name in KEEPER_HOLDS else "failed" if name in KEEPER_LOSES else None
     if tn == "Ball Recovery":
         return "failed" if detail.get("recovery_failure") else "succeeded"
     if tn == "Duel" and (detail.get("type") or {}).get("name") == "Aerial Lost":
@@ -77,10 +85,10 @@ def _outcome(e: dict, detail: dict) -> Optional[str]:
 
 def _event(e: dict, role: str, t: float) -> Event:
     tn = e["type"]["name"]
-    key = _snake(tn)
+    key = DETAIL_KEY.get(tn, _snake(tn))
     detail = e.get(key, {}) if isinstance(e.get(key), dict) else {}
     out = _outcome(e, detail)
-    restart = subtype = recipient = None
+    restart, subtype, recipient = "open_play", None, None   # D-020: open play unless a restart
     end = detail.get("end_location")
     if tn == "Pass":
         restart = RESTART.get((detail.get("type") or {}).get("name"), "open_play")
@@ -89,7 +97,7 @@ def _event(e: dict, role: str, t: float) -> Event:
             recipient = detail["recipient"]["id"]
     elif tn == "Shot":
         restart = RESTART.get((detail.get("type") or {}).get("name"), "open_play")
-    elif tn == "Duel":
+    elif tn in ("Duel", "Goal Keeper"):
         subtype = _snake((detail.get("type") or {}).get("name", "")) or None
     extra = {"sb_type": tn, "sb_possession": e.get("possession"),
              "sb_possession_team": e.get("possession_team", {}).get("id"),

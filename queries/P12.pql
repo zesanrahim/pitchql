@@ -8,11 +8,12 @@
 -- Choices:
 --   * built from a plain pass plus geometry, NOT from StatsBomb's cross flag,
 --     so the result can be compared with that flag
---   * wide: |y| >= 20.16 m (outside the penalty-box width)
+--   * wide: |y| >= 20.16 m (outside the penalty-box width), written inline
+--     because 3.2 has no ZONE definitions
 --   * the pass starts in the opponent's half (x >= 0). Opta gives no limit;
 --     this is our choice, so a long diagonal from our own half does not count.
 --     Review: the final third (x >= 17.5) may fit better
---   * central area close to goal: Box@US AND Centre@US
+--   * central area close to goal: x >= 36 m (the box depth) and Centre@US
 --   * lateral movement: |end y| is at least 5 m less than |start y|
 --   * "targets a teammate": read from end_location only, not from a recipient.
 --     Checked on StatsBomb match 3795506: 14% of incomplete passes (25 of 178)
@@ -21,14 +22,14 @@
 --   * corners are excluded (restart != corner); free kicks and throw-ins stay
 --   * numbers are placeholders; Opta gives none
 --
--- Needs from the language: end_location on events, a rectangle zone, absolute
--- value on coordinates.
-
-INCLUDE lib/zones.pql;   -- Wide
+-- Needs from the language: end_location on events, comparisons on coordinates,
+-- absolute value.
 
 PATTERN cross ON match M:
   c : pass(team = US, restart != corner)
-  WHERE c.location IN (Wide AND OppHalf@US)
-    AND c.end_location IN (Box@US AND Centre@US)
+  WHERE c.location.x >= 0m
+    AND abs(c.location.y) >= 20.16m
+    AND c.end_location.x >= 36m
+    AND c.end_location IN Centre@US
     AND abs(c.location.y) - abs(c.end_location.y) >= 5m
   RETURN instant(c.t);

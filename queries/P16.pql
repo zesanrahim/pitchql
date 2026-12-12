@@ -14,8 +14,8 @@
 --     unknown, not false (1.5)
 --   * three outcomes, any one is enough:
 --       mistake: the kick fails (outcome = failed) and we regain within 3 s
---       trap:    the kick succeeds to a wide spot (Wide, |y| >= 20.16 m, from
---                lib/zones.pql) and we regain in Wide within 8 s
+--       trap:    the kick succeeds to a wide spot (Wide: |y| >= 20.16 m, written
+--                inline, 3.2 has no ZONE definitions) and we regain in Wide within 8 s
 --       long:    the kick travels 40 m or more. Loose: this branch does not
 --                look at the press, so any long goal kick matches it. It
 --                follows the sentence; expect many matches and review it
@@ -33,18 +33,15 @@
 -- Needs from the language: restart = goal_kick, 360 set quantifier, an
 -- either-or over three outcomes, distance between two locations.
 
-INCLUDE lib/zones.pql;   -- Wide
-
 PATTERN goal_kick_press ON match M:
-  k : pass(team = OPP, restart = goal_kick)
-  WHERE count(players(US, k.t) WHERE NOT keeper AND loc IN (Centre@US AND AttThird@US)) >= 3
+  k : pass(team = OPP, restart = goal_kick);
+  r : regain(team = US)* AFTER k BEFORE k.t + 8s
+  WHERE count(players(US, k.t) WHERE NOT keeper AND loc IN Centre@US AND loc IN AttThird@US) >= 3
     AND (   ( k.outcome = failed
-              AND EXISTS r : regain(team = US) AFTER k
-                  WHERE gameclock(r) - gameclock(k) <= 3s )
+              AND EXISTS x IN r WHERE (gameclock(x) - gameclock(k) <= 3s) )
          OR ( k.outcome = succeeded
-              AND k.end_location IN Wide
-              AND EXISTS r : regain(team = US) AFTER k
-                  WHERE r.location IN Wide
-                    AND gameclock(r) - gameclock(k) <= 8s )
+              AND abs(k.end_location.y) >= 20.16m
+              AND EXISTS x IN r WHERE (abs(x.location.y) >= 20.16m
+                                       AND gameclock(x) - gameclock(k) <= 8s) )
          OR distance(k.location, k.end_location) >= 40m )
   RETURN clip(k.t - 1s, k.t + 10s);

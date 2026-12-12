@@ -1,4 +1,4 @@
--- P17 underloaded press (rough draft; syntax not final)
+-- P17 underloaded press (syntax 3.2, Kieran's draft of Dec 11)
 --
 -- Source: "A single forward sprinting towards a centre-back can apply some
 -- pressure, but is likely to be an underloaded press, meaning that the
@@ -22,8 +22,7 @@
 
 PATTERN underloaded_press ON match M:
   p : pressure(team = US, location IN AttThird@US)
-  WHERE NOT EXISTS q : pressure(team = US, player != p.player)
-          WITH abs(gameclock(q) - gameclock(p)) <= 2s
-    AND count(players(OPP, p.t) WHERE dist(loc, p.location) <= 10m)
-      > count(players(US,  p.t) WHERE dist(loc, p.location) <= 10m)
+  WHERE NOT EXISTS q : pressure(team = US, player != p.player) BETWEEN p.t - 2s AND p.t + 2s
+    AND count(players(OPP, p.t) WHERE distance(loc, p.location) <= 10m)
+      > count(players(US,  p.t) WHERE distance(loc, p.location) <= 10m)
   RETURN clip(p.t - 3s, p.t + 3s);
