@@ -13,17 +13,21 @@
 --   * "touch" = any pass, cross, shot, carry, receipt or dribble by us
 --     (IDSSE has no carry, receipt or dribble events; they would be derived
 --     from tracking, D-019, or the touch test is unknown)
---   * "end in a shot": the last event of the possession is our shot
---   * opposition's box: Box@US (placeholder numbers, 1.9)
---   * one match per possession; the clip is the whole possession
+--   * "end in a shot or a touch in their box": after the 10th pass, a shot by
+--     us, or a touch (as above) in their box, in the same possession. It need
+--     not be the LAST event of the possession (3.2 has no "last event")
+--   * their box: x >= 36 m and |y| <= 20.16 m (placeholder, written inline
+--     because 3.2 has no ZONE definitions; D-040 says the pitch size varies)
+--   * one match per possession; the clip runs from the first pass to the finish
 --
--- Needs from the language: possession as a value, counting events inside it,
--- either-or end condition, a Touch set of event types.
+-- Needs from the language: WITHIN POSSESSION, {10,} repetition, possession(e).first.
 
-PATTERN build_up_attack ON match M:
-  s : possession(team = US)
-  WHERE s.first.restart = open_play
-    AND count(e IN s WHERE e.team = US AND e.type = Pass) >= 10
-    AND ( s.last.type = Shot
-          OR ANY e IN s: (e.team = US AND e.type IN Touch AND e.location IN Box@US) )
-  RETURN s;
+DEFINE touch(e) AS e.type IN {pass, cross, shot, carry, receipt, dribble};
+DEFINE in_their_box(e) AS e.location.x >= 36m AND abs(e.location.y) <= 20.16m;
+
+PATTERN build_up_attack ON match M WITHIN POSSESSION:
+  p : pass(team = US){10,};
+  t : event(team = US) AFTER p.last
+  WHERE possession(p.first).first.restart = open_play
+    AND (t.type = shot OR (touch(t) AND in_their_box(t)))
+  RETURN clip(p.first.t, t.t);
