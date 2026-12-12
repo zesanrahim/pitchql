@@ -10,17 +10,20 @@
 --   * outside the final third: the turnover is not in AttThird@US
 --   * direct: metres gained towards their goal line / total metres the ball
 --     travelled (passes, carries, shots), at least 75%
---   * measured over the whole possession, from the turnover to its end
+--   * measured over our passes, carries and shots in that possession after the
+--     turnover. Forward gain is the sum of each move's change in x (a move
+--     backwards counts negative)
 --   * "18 yards" is 18 units of StatsBomb's 120-long grid: 15.75 m (as in P07)
 --   * no time limit
 --
--- Needs from the language: a turnover definition, a possession as a value,
--- summing distance over its events, arithmetic.
+-- Needs from the language: a turnover definition, sum over a list of events (D-063),
+-- arithmetic.
 
-PATTERN counterattack ON match M:
-  t : turnover(to = US, restart = open_play);
-  s : possession(t)
+PATTERN counterattack ON match M WITHIN POSSESSION:
+  t : turnover(team = US);
+  m : event(team = US, type IN {pass, carry, shot})*
   WHERE NOT t.location IN AttThird@US
-    AND forward_gain(s) / ball_travel(s) >= 0.75
-    AND forward_gain(s) >= 15.75m
-  RETURN s;
+    AND sum(end_location.x - location.x OF m)
+        / sum(distance(location, end_location) OF m) >= 0.75
+    AND sum(end_location.x - location.x OF m) >= 15.75m
+  RETURN clip(t.t, m.last.t);

@@ -1008,7 +1008,7 @@ Template:
 - **Why:** these cover "at least three", "some", "every" and "none" (`count = 0`).
 - **Status:** proposed by Kieran, to be approved.
 
-### D-052: Aggregates are max, min, mean, lowest(n), highest(n) (3.1)
+### D-052: Aggregates are max, min, mean, lowest(n), highest(n) (3.1); `sum` added by D-063
 - **Decision:** no `sum`.
 - **Why:** the drafts use these five; `mean` needs no `sum` written by the author.
 - **Rejected:** `sum` for now (add if a pattern needs a total).
@@ -1071,3 +1071,9 @@ Template:
 - **Why / forced by:** P25-P30 are written in terms of the opposition's unit lines ("in front of the first unit line", "behind the final unit"). FIFA does not publish its method, so `gap` and `min` are placeholders (5 m, 2) kept in `queries/lib/units.pql`.
 - **Rejected:** fixed-size lines such as "the 4 deepest players" (cuts through real lines in a back five or a stretched team); a general `CLUSTER` returning a list of lines (needs a new set-of-numbers type; the two aggregates cover every use in the corpus). P27 checks lines 1 to 4 one by one, because 3.2 cannot loop over lines.
 - **Status:** confirmed by Kieran in session; team not yet confirmed.
+
+### D-063: `sum(measure OF set)` is an aggregate (3.1, 2.5)
+- **Decision:** `sum` works like `max`, `min` and `mean`, over a `PlayerSet` or a list of events. With unseen players it gives a range (D-027).
+- **Why / forced by:** P03 divides the forward gain of a possession by the total distance the ball travelled. D-052 left `sum` out "until a pattern needs a total"; P03 does.
+- **Rejected:** built-ins `forward_gain(s)` and `ball_travel(s)` (one-off helpers, and they hide how the numbers are made).
+- **Status:** proposed by Claude while rewriting P03, to be approved. Not yet confirmed by Kieran or the team.

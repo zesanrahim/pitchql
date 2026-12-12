@@ -19,12 +19,17 @@
 --   * the page's example follows a press that forces the pass (the second half
 --     of P01); that earlier press is not required here
 --
--- Needs from the language: a time window defined by one event's own start and
--- end, distance between two locations, an event's end time.
+-- Written without an event end time (1.7 keeps events as instants): the pass is
+-- on its way until its receipt, so the receipt step r marks the end. A pass
+-- that is never received (it has a recipient but no recorded receipt) does not
+-- match. The receipt must come within 8 s of the pass (passes last about 1.3 s,
+-- up to 7 s in the sample match); the 8 s is our number.
+-- Needs from the language: AFTER / BEFORE with a later step, distance.
 
 PATTERN pushing_on ON match M:
   x : pass(team = OPP, outcome = succeeded);
-  p : pressure(team = US)
-  WHERE p.t >= x.t AND p.t < x.end
-    AND dist(p.location, x.end_location) <= 5m
-  RETURN clip(x.t - 2s, x.end + 2s);
+  p : pressure(team = US) AFTER x BEFORE r;
+  r : receipt(team = OPP, player = x.recipient)
+  WHERE distance(p.location, x.end_location) <= 5m
+    AND r.t - x.t <= 8s
+  RETURN clip(x.t - 2s, r.t + 2s);

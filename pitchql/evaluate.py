@@ -482,7 +482,7 @@ class Evaluator:
             gap = self.ev(n.args[1], env).v
             minn = int(self.ev(n.args[2], env).v)
             return self.aggregate(f, k, n.args[3], env, (gap, minn))
-        if f in ("max", "min", "mean", "lowest", "highest"):
+        if f in ("max", "min", "mean", "sum", "lowest", "highest"):
             k = None
             args = n.args
             if f in ("lowest", "highest"):
@@ -744,6 +744,8 @@ class Evaluator:
                 return min(vals)
             if f == "mean":
                 return sum(vals) / len(vals)
+            if f == "sum":
+                return sum(vals)
             if f in ("lowest_line", "highest_line"):
                 gap, minn = line_opts
                 vs = sorted(vals)

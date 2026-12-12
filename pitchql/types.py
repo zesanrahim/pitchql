@@ -254,7 +254,7 @@ class Checker:
                 self.truth(n.test, {**env, "__self__": "Event", n.var: "Event"})
             return "Truth"
         if isinstance(n, (Filter, Of)):
-            return self.err(n, f"`{show(n)}` can only be an argument of count, max, min, mean, lowest, highest")
+            return self.err(n, f"`{show(n)}` can only be an argument of count, max, min, mean, sum, lowest, highest")
         return self.err(n, f"cannot type `{show(n)}`")
 
     def name(self, n: Name, env) -> str:
@@ -312,7 +312,7 @@ class Checker:
             if m != "Distance" and m != "Any":
                 self.err(n, f"{f} of a {m}: needs a coordinate (Distance)")
             return "Distance"
-        if f in ("max", "min", "mean", "lowest", "highest"):
+        if f in ("max", "min", "mean", "sum", "lowest", "highest"):
             args = n.args
             if f in ("lowest", "highest"):
                 if len(args) != 2:
