@@ -1159,7 +1159,7 @@ Template:
 - **Why:** answers reviewer question 3 (`docs/feedback.md`): who decides, and how we check a query is faithful. Running on data is not part of the test, because tracking queries cannot run until the loaders exist, and the exit criterion is expressibility.
 - **Rejected:** exact meaning only (any trim counts against us, so a reasonable query drops out); "it parses" (proves nothing about faithfulness).
 - **Judgement call to flag:** where a deviation is "small" is the checker's decision. The deviations listed in the file headers (for example P13's penalty case, P31's receipt as the pass end, P15's ball instead of last carrier) are what the checker reads.
-- **Status:** the rule is confirmed by Kieran in session and by Kevin; the checker rotation is proposed and not yet agreed with the team.
+- **Status:** the rule is confirmed by Kieran in session and by Kevin; the checker rotation is agreed by Kevin (who checks P01-P08); rest of the team not yet agreed.
 
 ### D-065: Three tracking demonstrations: P14, P22 and P25
 - **Decision:** the tracking part of the evaluation runs three patterns on IDSSE and Metrica data: **P14** (run in behind: a run state, a possession, and a player's position against the last line), **P22** (horizontal compactness: team-wide shape states one after another) and **P25** (movement to receive in front of the first unit line: a movement state, then a receipt, against `lowest_line`). The other tracking patterns (P05, P15, P18, P21, P26, P28, P29, P30) stay in the corpus and are judged on expressibility (D-064), not run.
