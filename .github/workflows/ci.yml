@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.14"]   # 3.9 is the minimum (docs/interpreter.md)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      # Without this sample the loader and on-sample tests are skipped.
+      # StatsBomb open data: attribution required, non-commercial use. Not stored or re-published.
+      - name: Download StatsBomb sample match
+        env:
+          BASE: https://raw.githubusercontent.com/statsbomb/open-data/4b73468fc5b0f1950f9f66fada70ad3a4f9327cb/data
+        run: |
+          mkdir -p data/statsbomb
+          curl -sSfL --retry 3 -o data/statsbomb/events_3795506.json "$BASE/events/3795506.json"
+          curl -sSfL --retry 3 -o data/statsbomb/360_3795506.json    "$BASE/three-sixty/3795506.json"
+          curl -sSfL --retry 3 -o data/statsbomb/matches_55_43.json  "$BASE/matches/55/43.json"
+
+      - name: Run tests
+        run: python -m unittest discover -v tests
+
+  checks:
+    name: Lint and corpus
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install ruff pyyaml jsonschema
+
+      # Only real errors (syntax errors, undefined names), not style.
+      - name: Lint
+        run: ruff check --select E9,F63,F7,F82 pitchql tests scripts
+
+      - name: Validate corpus
+        run: python scripts/check_corpus.py
