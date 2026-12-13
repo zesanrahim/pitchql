@@ -1112,43 +1112,43 @@ Template:
 - **Decision:** after a repeated step, the next step must come after the final event of the list in the total order.
 - **Why / forced by:** P01 "presses, then regain".
 - **Rejected:** after the first event (repetitions could overlap the next step; AFTER/BEFORE already cover deliberate overlap).
-- **Status:** confirmed by Kieran in session; team not yet confirmed.
+- **Status:** confirmed by Kieran in session and by Kevin; rest of the team not yet confirmed.
 
 ### D-058: On a repeated step, AFTER constrains its first event and BEFORE its last (4.2)
 - **Decision:** `AFTER x` means the first event of the list is after `x`; `BEFORE y` means the last event is before `y`.
 - **Why / forced by:** P01 presses start during the build-up and end before the back-pass. Closes the open point in 3.
 - **Rejected:** comparing every event (stricter, no pattern needs it).
-- **Status:** confirmed by Kieran in session; team not yet confirmed.
+- **Status:** confirmed by Kieran in session and by Kevin; rest of the team not yet confirmed.
 
 ### D-059: Unknown frames are never bridged and never break a possible interval (4.5)
 - **Decision:** `BRIDGE g` closes only gaps of false frames. Unknown frames stay inside the possible interval and never inside a definite one.
 - **Why:** keeps a definite answer from depending on missing data. Closes the open point in 3 and 1.10.
 - **Rejected:** treating unknown as false (loses possible matches); as true (gives a wrong definite).
-- **Status:** confirmed by Kieran in session; team not yet confirmed.
+- **Status:** confirmed by Kieran in session and by Kevin; rest of the team not yet confirmed.
 
 ### D-060: A player stands for its position where a Location is expected (2.5)
 - **Decision:** `distance(f, carrier(t))` is allowed: a `Player` or a member of a `PlayerSet` is used as its position at that frame, as an event stands for its instant.
 - **Why / forced by:** P05 "within 5 m of the ball carrier". Without it a tracked player had no way to give a position.
 - **Rejected:** a separate `position(p, t)` function (more to write for the same meaning); using the ball's position instead of the carrier's (changes the pattern).
-- **Status:** confirmed by Kieran in session as a type-rule extension before the freeze; team not yet confirmed.
+- **Status:** confirmed by Kieran in session and by Kevin as a type-rule extension before the freeze; rest of the team not yet confirmed.
 
 ### D-061: `position(p, t)` gives a named player's position at an instant (2.5)
 - **Decision:** a new built-in, tracking data only, like `speed` and `velocity`. On 360 data it is unknown, since frames do not identify players (1.3).
 - **Why / forced by:** P14, P15, P25 and P29 test where a specific player is at the start or end of a run. A `Player` had no position, and picking one out of a `PlayerSet` does not work for a named player.
 - **Rejected:** leaving it out (the four patterns lose their core test).
-- **Status:** confirmed by Kieran in session; team not yet confirmed.
+- **Status:** confirmed by Kieran in session and by Kevin; rest of the team not yet confirmed.
 
 ### D-062: `lowest_line` and `highest_line` find the lines a team forms (2.5)
 - **Decision:** `lowest_line(n, gap, min, x OF S)` sorts the x values of `S`, joins values whose neighbours are less than `gap` apart into a line, keeps lines of at least `min` players, and gives the mean x of the n-th line counted from the lowest x. `highest_line` counts from the highest x. If there are fewer than n lines it gives none. With unseen players it follows the range rule (D-027), like `lowest` and `highest`.
 - **Why / forced by:** P25-P30 are written in terms of the opposition's unit lines ("in front of the first unit line", "behind the final unit"). FIFA does not publish its method, so `gap` and `min` are placeholders (5 m, 2) kept in `queries/lib/units.pql`.
 - **Rejected:** fixed-size lines such as "the 4 deepest players" (cuts through real lines in a back five or a stretched team); a general `CLUSTER` returning a list of lines (needs a new set-of-numbers type; the two aggregates cover every use in the corpus). P27 checks lines 1 to 4 one by one, because 3.2 cannot loop over lines.
-- **Status:** confirmed by Kieran in session; team not yet confirmed.
+- **Status:** confirmed by Kieran in session and by Kevin; rest of the team not yet confirmed.
 
 ### D-063: `sum(measure OF set)` is an aggregate (3.1, 2.5)
 - **Decision:** `sum` works like `max`, `min` and `mean`, over a `PlayerSet` or a list of events. With unseen players it gives a range (D-027).
 - **Why / forced by:** P03 divides the forward gain of a possession by the total distance the ball travelled. D-052 left `sum` out "until a pattern needs a total"; P03 does.
 - **Rejected:** built-ins `forward_gain(s)` and `ball_travel(s)` (one-off helpers, and they hide how the numbers are made).
-- **Status:** confirmed by Kieran in session; team not yet confirmed.
+- **Status:** confirmed by Kieran in session and by Kevin; rest of the team not yet confirmed.
 
 ### D-064: A pattern is "expressed" when it is faithful, with deviations listed and a second person has checked it
 - **Decision:** a corpus pattern counts toward the 90% target when all four hold:
@@ -1159,7 +1159,7 @@ Template:
 - **Why:** answers reviewer question 3 (`docs/feedback.md`): who decides, and how we check a query is faithful. Running on data is not part of the test, because tracking queries cannot run until the loaders exist, and the exit criterion is expressibility.
 - **Rejected:** exact meaning only (any trim counts against us, so a reasonable query drops out); "it parses" (proves nothing about faithfulness).
 - **Judgement call to flag:** where a deviation is "small" is the checker's decision. The deviations listed in the file headers (for example P13's penalty case, P31's receipt as the pass end, P15's ball instead of last carrier) are what the checker reads.
-- **Status:** the rule is confirmed by Kieran in session; the checker rotation is proposed and not yet agreed with the team.
+- **Status:** the rule is confirmed by Kieran in session and by Kevin; the checker rotation is proposed and not yet agreed with the team.
 
 ### D-065: Three tracking demonstrations: P14, P22 and P25
 - **Decision:** the tracking part of the evaluation runs three patterns on IDSSE and Metrica data: **P14** (run in behind: a run state, a possession, and a player's position against the last line), **P22** (horizontal compactness: team-wide shape states one after another) and **P25** (movement to receive in front of the first unit line: a movement state, then a receipt, against `lowest_line`). The other tracking patterns (P05, P15, P18, P21, P26, P28, P29, P30) stay in the corpus and are judged on expressibility (D-064), not run.
@@ -1172,7 +1172,7 @@ Template:
 - **Decision:** P01, P03, P05, P09, P13 and P27 are written in pandas, MATCH_RECOGNIZE and FlinkCEP, with lines and tokens counted against the PitchQL query. For the other 26 patterns a table says, for each baseline, whether it can express the pattern and which construct decides it.
 - **Why:** answers reviewer question 5. Real length numbers need real code, and 96 programs do not fit in the time left. The six cover repetition, negation, set counts, totals, state over time and lines.
 - **Rejected:** all 96 written (no time, and no engine here to run SQL or Flink); all on paper (no length numbers, and an inexpressibility claim with no attempt behind it).
-- **Status:** confirmed by Kieran in session; team not yet confirmed (Bashir owns the baselines).
+- **Status:** confirmed by Kieran in session and by Kevin; rest of the team not yet confirmed (Bashir owns the baselines).
 
 ### D-067: State, possession and player steps (3.1, 4.5)
 - **Decision:** a state step binds its whole interval (true for a definite one, unknown for a possible one with no definite part). State, possession and player steps have no default order, cannot repeat, and take no `AFTER` or `BEFORE`; time relations between them go in `WHERE`.
