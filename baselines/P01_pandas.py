@@ -1,5 +1,6 @@
-"""P01 press-trap in pandas. NOT RUN (pandas not installed here); written by hand.
+"""P01 press-trap in pandas. Run on 6 StatsBomb matches by baselines/run_p01.py (agrees with PitchQL).
 Input: flat events table with columns period, t, seq, type, team, x, y, back_deg, poss_id, ahead_cnt.
+x, y are in the acting team's own view (attacking +x), so the build-up test uses OPP's own left.
 """
 import pandas as pd
 
