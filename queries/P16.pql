@@ -33,6 +33,8 @@
 -- Needs from the language: restart = goal_kick, 360 set quantifier, an
 -- either-or over three outcomes, distance between two locations.
 
+INCLUDE lib/events.pql;   -- regain(e)
+
 PATTERN goal_kick_press ON match M:
   k : pass(team = OPP, restart = goal_kick);
   r : regain(team = US)* AFTER k BEFORE k.t + 8s

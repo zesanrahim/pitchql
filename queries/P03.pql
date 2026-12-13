@@ -19,6 +19,8 @@
 -- Needs from the language: a turnover definition, sum over a list of events (D-063),
 -- arithmetic.
 
+INCLUDE lib/events.pql;   -- turnover(e)
+
 PATTERN counterattack ON match M WITHIN POSSESSION:
   t : turnover(team = US);
   m : event(team = US, type IN {pass, carry, shot})*

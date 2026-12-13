@@ -23,6 +23,8 @@
 -- count, pass direction, a regain macro, time difference, counting players at
 -- an instant.
 
+INCLUDE lib/events.pql;   -- regain(e)
+
 PATTERN left_press_trap ON match M:
   b  : pass(team = OPP, location IN LeftBuildupThird@OPP){2,};
   p  : pressure(team = US)+ AFTER b.first BEFORE bp;
@@ -31,5 +33,5 @@ PATTERN left_press_trap ON match M:
   WHERE r.location IN OppHalf@US
     AND same_possession(b.first, bp)
     AND gameclock(r) - gameclock(bp) <= 8s
-    AND count(players(US, r.t) WHERE x > ball.x) >= 3
+    AND count(players(US, r.t) WHERE x > ball(r.t).x) >= 3
   RETURN clip(b.first.t - 2s, r.t + 5s);
