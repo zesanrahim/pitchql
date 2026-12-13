@@ -415,7 +415,7 @@ Zone   = { name : string, region : Region }
 - Halves: `OwnHalf` (x <= 0), `OppHalf` (x >= 0), as in 1.6.
 - Lateral thirds by y: `Left` (y >= W/6, i.e. 11.33), `Centre`, `Right` (y <= -W/6, i.e. -11.33).
 - Zones combine by intersection: `LeftBuildupThird` = `Left` and `DefThird`.
-- The author can also define a zone as a rectangle or polygon in canonical metres (fixed, not scaled). Distances in queries (`15m`) are always metres and do not scale.
+- The author can also define a zone, as a condition on a point's `x` and `y` (D-068): `ZONE Wide AS abs(y) >= 20.16m;`. Only `<=` and `>=` joined by `AND` and `OR` are allowed, so the zone is closed. It is written in the `US` view in canonical metres and does not scale; `Wide@OPP` mirrors it. It is used like a built-in zone, and cannot reuse a built-in zone's name. Shared ones are in `queries/lib/zones.pql`. Distances in queries (`15m`) are always metres and do not scale.
 - The numbers are placeholders: the sources give none (P01, P12, P16), and StatsBomb's own 120 x 80 lines are not the same as ours after conversion. Review them against hand-checked cases.
 
 Zones are closed (the boundary belongs to the zone) and may overlap. A zone is a `Region`, so the visible-area rule (1.5) can test whether it lies inside `seen`. A point whose position is unknown follows 1.5.
@@ -566,7 +566,7 @@ The interval rows only give signatures. Their meaning is in 1.10, and spellings 
 
 None and unknown values are not errors (2.3), so they never appear in this table.
 
-**Still open in 2:** the meaning and final spelling of the interval operations (1.10, section 3), and negation and repetition over intervals (1.10, section 4).
+**Still open in 2:** negation and repetition over intervals (1.10, section 4).
 
 ## 3. Syntax **[PROPOSED by Kieran, to be approved]**
 
@@ -575,7 +575,8 @@ Syntax follows what the corpus patterns and the semantics need, not the shape of
 ### 3.1 Abstract syntax
 
 ```
-Program    = { includes : [path], definitions : [Definition], patterns : [Pattern] }
+Program    = { includes : [path], zones : [ZoneDef], definitions : [Definition], patterns : [Pattern] }
+ZoneDef    = { name, test : Truth over x and y }              -- D-068
 Pattern    = { name, scope, sides?, steps : [Step], condition : Truth, result : Result }
 scope      = Any | WithinPossession                          -- D-054
 sides      = (var, [Zone])                                   -- run once per zone (D-039)
@@ -615,14 +616,16 @@ Built-in calls (D-053):
 - possession and score: `possession`, `same_possession`, `has_ball`, `score`
 - players and ball: `players`, `keeper`, `ball`, `distance`, `position`, `speed`, `velocity`, `closing_speed`, `carrier`
 - other: `abs`, `opposite`
+- intervals: `throughout`, `meets`, `for_at_least`, `bridge` (signatures in 2.5, meaning in 1.10). The checker does not accept these yet; no query calls them.
 
 Everything tactical (`regain`, `turnover`, `last_line`, `forward_run`, `in_shape`) is a `Definition` in the shared library, `queries/lib/`.
 
 ### 3.2 Concrete syntax
 
 ```
-program  ::= (include | define | pattern)*
+program  ::= (include | zonedef | define | pattern)*
 include  ::= "INCLUDE" path ";"
+zonedef  ::= "ZONE" name "AS" truth ";"        -- truth: only x, y, literals, <=, >=, AND, OR
 pattern  ::= "PATTERN" name "ON match" var ["WITHIN POSSESSION"] ["FOR" var "IN" "{" zone ("," zone)* "}"] ":"
              step+ ["WHERE" truth] "RETURN" result ";"
 step     ::= name ":" type "(" [tests] ")" [repeat] ["AFTER" value] ["BEFORE" value] [";"]
@@ -654,9 +657,6 @@ Rules for reading it:
 - **Includes.** Paths are relative to `queries/`.
 - **Naming a step's parts (D-056).** `.t`, `.first`, `.last`, `.start`, `.end`, the fields of what the step binds, and `next(x)`, `prev(x)`. An instant also has `.period` and `.clock` (P21) [PROPOSED].
 - **Units (D-035).** A measure carries its unit, as in 2.2. Counts and ratios are plain numbers.
-
-**Still open in 3:**
-- 1.9 lets an author define a zone, but there is no syntax for it. `queries/lib/zones.pql` uses `ZONE`, so it does not parse; no query includes it.
 
 ## 4. Semantics **[PROPOSED by Kieran, to be approved]**
 
@@ -1153,4 +1153,10 @@ Template:
 - **Decision:** a state step binds its whole interval (true for a definite one, unknown for a possible one with no definite part). State, possession and player steps have no default order, cannot repeat, and take no `AFTER` or `BEFORE`; time relations between them go in `WHERE`.
 - **Why / forced by:** P05, P14, P21, P22 and P29 read `.start` and `.end`; P14's `beyond_line` overlaps its run and P28's receipt falls inside one, so "after the step written before" would break them. P21 and P22 had relied on written order and now say `>=` in `WHERE`.
 - **Rejected:** a state step is an instant, the start of its interval (the earlier text of 4.5); ordering state steps as written.
+- **Status:** proposed by Kevin, to be approved by Kieran.
+
+### D-068: Authors define zones as a condition on x and y (1.9, 3)
+- **Decision:** `ZONE name AS condition;`, using `x`, `y`, literals, `<=`, `>=`, `AND` and `OR`. Fixed metres in the `US` view, mirrored by `@OPP`.
+- **Why / forced by:** 1.9 promised author zones with no way to write one; P10, P12 and P16 repeated the same limits inline.
+- **Rejected:** shape keywords such as `rect(...)` and `polygon(...)` (a new form for each shape); strict `<` and `>` (the boundary would fall outside the zone).
 - **Status:** proposed by Kevin, to be approved by Kieran.

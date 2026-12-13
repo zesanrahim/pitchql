@@ -151,6 +151,29 @@ def zone(name: str, role: str = US, L: float = 2 * HALF_X, W: float = 2 * HALF_Y
     return Zone(f"{name}@OPP", lambda p: f((-p[0], -p[1]), L, W))   # 1.9: mirrored in x and y
 
 
+def zone_value(n, p):
+    """A value inside a ZONE condition at point p (the checker limits what can appear)."""
+    if isinstance(n, Num):
+        return n.value
+    if isinstance(n, Name):
+        return p[0 if n.id == "x" else 1]
+    if isinstance(n, Abs):
+        return abs(zone_value(n.expr, p))
+    if isinstance(n, Call):                        # abs(...)
+        return abs(zone_value(n.args[0], p))
+    a, b = zone_value(n.left, p), zone_value(n.right, p)
+    return a + b if n.op == "+" else a - b if n.op == "-" else a * b if n.op == "*" else a / b
+
+
+def zone_holds(n, p) -> bool:
+    if isinstance(n, And):
+        return zone_holds(n.left, p) and zone_holds(n.right, p)
+    if isinstance(n, Or):
+        return zone_holds(n.left, p) or zone_holds(n.right, p)
+    a, b = zone_value(n.left, p), zone_value(n.right, p)
+    return a <= b if n.op == "<=" else a >= b
+
+
 def is_regain(e: Event) -> bool:
     """Same as `regain` in queries/lib/events.pql (checked by a test)."""
     return e.outcome == "succeeded" and (
@@ -171,9 +194,19 @@ class Context:
         self.clock = [(e.period, e.t) for e in self.ev]
         self.idx = {e.id: i for i, e in enumerate(self.ev)}
         self.defs: Dict[str, Define] = {d.name: d for d in prog.defines}
+        self.zones = {z.name: z.cond for z in prog.zones}
         self.period_end = {p.n: p.end for p in m.periods}
         self._samples: Dict[Any, List[Tuple[float, float]]] = {}
         self._build_possessions()
+
+    def zone(self, name: str, role: str = US) -> Zone:
+        """A built-in zone, or one the author defined (fixed metres, US view; 1.9)."""
+        if name not in self.zones:
+            return zone(name, role)
+        cond = self.zones[name]
+        if role == US:
+            return Zone(name, lambda p: zone_holds(cond, p))
+        return Zone(f"{name}@OPP", lambda p: zone_holds(cond, (-p[0], -p[1])))
 
     # 1.8 possession
     def _build_possessions(self):
@@ -272,7 +305,7 @@ class Evaluator:
         return Q(n.value, n.unit)
 
     def e_ZoneRef(self, n: ZoneRef, env):
-        return zone(n.name, n.role)
+        return self.ctx.zone(n.name, n.role)
 
     def e_SetLit(self, n: SetLit, env):
         return [self.ev(x, env) for x in n.items]
@@ -301,8 +334,8 @@ class Evaluator:
             return f.ball if f is not None else UNKNOWN
         if n.id in ("US", "OPP"):
             return n.id
-        if n.id in LIB_ZONES:
-            return zone(n.id)
+        if n.id in LIB_ZONES or n.id in self.ctx.zones:
+            return self.ctx.zone(n.id)
         if n.id in self.ctx.defs:
             return self.call_def(self.ctx.defs[n.id], [], env)
         return n.id    # an enumeration value (open_play, succeeded, Pressure, ...)
@@ -896,7 +929,7 @@ class PatternRun:
     def __init__(self, ctx: Context, pat: Pattern, side=None):
         self.ctx, self.p, self.E = ctx, pat, Evaluator(ctx)
         self.side = side
-        self.base_env = {pat.sides[0]: zone(side)} if pat.sides else {}
+        self.base_env = {pat.sides[0]: ctx.zone(side)} if pat.sides else {}
         steps = pat.steps
         self.names = [s.name for s in steps]
         for s in steps:

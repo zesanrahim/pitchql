@@ -23,7 +23,7 @@ class SyntaxErr(Exception):
 
 KEYWORDS = {"PATTERN", "ON", "WITHIN", "POSSESSION", "FOR", "IN", "WHERE", "RETURN", "AFTER",
             "BEFORE", "AND", "OR", "NOT", "EXISTS", "ALL", "BETWEEN", "DEFINE", "AS", "STATE",
-            "BRIDGE", "OF", "INCLUDE"}
+            "BRIDGE", "OF", "INCLUDE", "ZONE"}
 UNITS = {"m": ("m", 1.0), "s": ("s", 1.0), "min": ("s", 60.0), "deg": ("deg", 1.0), "m/s": ("m/s", 1.0)}
 TOKEN = re.compile(r"""
     (?P<ws>\s+|--[^\n]*)
@@ -232,10 +232,18 @@ class Define:
 
 
 @dataclass
+class ZoneDef:           # ZONE name AS condition on x and y  (1.9, D-068)
+    name: str
+    cond: Any
+    line: int = 0
+
+
+@dataclass
 class Program:
     defines: List[Define] = field(default_factory=list)
     patterns: List[Pattern] = field(default_factory=list)
     includes: List[str] = field(default_factory=list)
+    zones: List[ZoneDef] = field(default_factory=list)
 
 
 # ---------------- parser ----------------
@@ -282,6 +290,12 @@ class Parser:
                 prog.defines.append(self.define())
             elif self.at("PATTERN"):
                 prog.patterns.append(self.pattern())
+            elif self.at("ZONE"):
+                line = self.take("ZONE").line
+                name = self.ident()
+                self.take("AS")
+                prog.zones.append(ZoneDef(name, self.expr(), line))
+                self.take(";")
             elif self.at("INCLUDE"):
                 self.take("INCLUDE")
                 path = []
@@ -292,8 +306,7 @@ class Parser:
                 prog.includes.append("".join(path))
             else:
                 t = self.tok
-                raise SyntaxErr(f"line {t.line}: expected PATTERN, DEFINE or INCLUDE, found {t.text!r}"
-                                + (" (ZONE is not in 3.2)" if t.text == "ZONE" else ""))
+                raise SyntaxErr(f"line {t.line}: expected PATTERN, DEFINE, ZONE or INCLUDE, found {t.text!r}")
         return prog
 
     def define(self) -> Define:
@@ -599,8 +612,10 @@ def parse_file(path, _seen=None) -> Program:
         sub = parse_file(root / inc, _seen)
         merged.defines += sub.defines
         merged.patterns += sub.patterns
+        merged.zones += sub.zones
     merged.defines += prog.defines
     merged.patterns += prog.patterns
+    merged.zones += prog.zones
     merged.includes = prog.includes
     return merged
 

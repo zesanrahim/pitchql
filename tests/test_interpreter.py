@@ -153,6 +153,34 @@ class Matcher(unittest.TestCase):
                   " WHERE r.t - b.t <= 8 RETURN r;")
         self.assertTrue(any("needs its unit" in e for e in check(p)))
 
+    def test_authored_zone(self):
+        """D-068: closed edges, @OPP mirrors, and unseen players can be in it."""
+        b = Build()
+        e = b.add("pass", US, 1, (0.0, 20.0), (5.0, -20.0))
+        b.frames[e.id] = Frame("freeze", e.period, e.t, e.location, [], [])
+        m = b.match()
+
+        def truths(cond):
+            src = ("ZONE Side AS y >= 20m;\n"
+                   "PATTERN q ON match M:\n  e : event(team = US)\n  WHERE " + cond +
+                   "\n  RETURN instant(e.t);")
+            return [r.truth for r in self.run_one(m, src)]
+        self.assertEqual(truths("e.location IN Side"), [True])            # on the edge
+        self.assertEqual(truths("e.location IN Side@OPP"), [])
+        self.assertEqual(truths("e.end_location IN Side@OPP"), [True])
+        self.assertEqual(truths("count(players(US, e.t) WHERE loc IN Side) >= 1"), [UNKNOWN])
+
+    def test_bad_zone_rejected(self):
+        for src in ("ZONE Z AS y > 20m;", "ZONE Z AS y >= 20;", "ZONE Z AS t >= 1m;",
+                    "ZONE OppHalf AS x >= 0m;"):
+            self.assertTrue(check(parse(src)), src)
+        p = parse("PATTERN t ON match M:\n e : event(location IN Nowhere@US);\n RETURN e;")
+        self.assertTrue(any("unknown zone" in x for x in check(p)))
+
+    def test_every_query_passes_the_checker(self):
+        for f in sorted((ROOT / "queries").glob("P*.pql")):
+            self.assertEqual(check(parse_file(f)), [], f.name)
+
     def test_order_override_rejected_on_state_step(self):
         p = parse("DEFINE fast(p) AS STATE speed(p) >= 3 m/s FOR >= 1s;\n"
                   "PATTERN t ON match M:\n p : player(team = US);\n m : fast(p) AFTER 1s;\n RETURN m;")

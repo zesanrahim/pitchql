@@ -14,8 +14,8 @@
 --     unknown, not false (1.5)
 --   * three outcomes, any one is enough:
 --       mistake: the kick fails (outcome = failed) and we regain within 3 s
---       trap:    the kick succeeds to a wide spot (Wide: |y| >= 20.16 m, written
---                inline, 3.2 has no ZONE definitions) and we regain in Wide within 8 s
+--       trap:    the kick succeeds to a wide spot (zone Wide in lib/zones.pql)
+--                and we regain in Wide within 8 s
 --       long:    the kick travels 40 m or more. Loose: this branch does not
 --                look at the press, so any long goal kick matches it. It
 --                follows the sentence; expect many matches and review it
@@ -34,6 +34,7 @@
 -- either-or over three outcomes, distance between two locations.
 
 INCLUDE lib/events.pql;   -- regain(e)
+INCLUDE lib/zones.pql;    -- Wide
 
 PATTERN goal_kick_press ON match M:
   k : pass(team = OPP, restart = goal_kick);
@@ -42,8 +43,8 @@ PATTERN goal_kick_press ON match M:
     AND (   ( k.outcome = failed
               AND EXISTS x IN r WHERE (gameclock(x) - gameclock(k) <= 3s) )
          OR ( k.outcome = succeeded
-              AND abs(k.end_location.y) >= 20.16m
-              AND EXISTS x IN r WHERE (abs(x.location.y) >= 20.16m
+              AND k.end_location IN Wide
+              AND EXISTS x IN r WHERE (x.location IN Wide
                                        AND gameclock(x) - gameclock(k) <= 8s) )
          OR distance(k.location, k.end_location) >= 40m )
   RETURN clip(k.t - 1s, k.t + 10s);
