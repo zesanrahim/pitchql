@@ -1184,7 +1184,7 @@ Template:
 - **Decision:** `ZONE name AS condition;`, using `x`, `y`, literals, `<=`, `>=`, `AND` and `OR`. Fixed metres in the `US` view, mirrored by `@OPP`.
 - **Why / forced by:** 1.9 promised author zones with no way to write one; P10, P12 and P16 repeated the same limits inline.
 - **Rejected:** shape keywords such as `rect(...)` and `polygon(...)` (a new form for each shape); strict `<` and `>` (the boundary would fall outside the zone).
-- **Status:** proposed by Kevin, to be approved by Kieran.
+- **Status:** proposed by Kevin; confirmed by Kieran in session; rest of the team not yet confirmed.
 
 ### D-069: Match selection and repeated steps, from the Section 4 review (4.2, 4.4, 4.6, 4.7)
 - **Decision:** (a) a repeated last step under `WITHIN POSSESSION` takes every qualifying event to the end of the possession; (b) from one start event, a true match is kept before an unknown one; (c) an unknown list member affects only the conditions that depend on it; (d) a negation window is cut at its period, not unknown beyond it; (e) a step follows every earlier step, not only the previous one; (f) a repeated first step must have something to end it.
