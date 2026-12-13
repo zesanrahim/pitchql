@@ -256,8 +256,9 @@ Other cases:
 - **Event fields** are never affected by the visible area.
 
 - Why: it gives a definite false when the data allows one (the unseen players cannot be in the area asked about), and unknown only when the data really cannot tell. This matches the true / unknown / false meaning in the project idea.
-- Cost: three-valued AND ignores that one unseen player can appear in two conditions, so it can give unknown where the exact answer is definite. It never gives a wrong true or false.
-- Assumption to verify (needs `data/`): the 360 list is complete inside the visible area, so a player missing from the list is outside it.
+- Cost: three-valued AND ignores that one unseen player can appear in two conditions, so it can give unknown where the exact answer is definite. The three-valued combining itself never turns such a case into a wrong true or false, but two things below can.
+- **Assumption, not verified:** the 360 list is complete inside the visible area, so a player missing from the list is outside it. If a missing player is inside it, an answer can be wrong. It cannot be checked without tracking for the same match. The polygon is also not exact: 746 of 55,037 listed positions lie outside their own polygon (`docs/loader_statsbomb.md`).
+- **The reference interpreter approximates:** it tries unseen players only at points 1 m apart. It can miss an off-camera strip thinner than 1 m, and then give true or false where the rule says unknown.
 - Rejected: "unknown whenever the region touches outside `seen`" (simpler, but never gives a definite false for a count); guessing where unseen players probably are (for example "deep defenders are usually unseen", P08, P09), which would put a guess inside a definite answer.
 
 **Speed and acceleration are computed from positions (proposed).** The language's `speed` comes from the distance between frames over time, so it means the same on IDSSE and Metrica. IDSSE's own per-frame speed and acceleration are kept as optional extras, used only as a sanity check on our arithmetic. They are computed by the provider from the same positions, so they are not independent evidence (D-001, D-025). [PROPOSED review edit] The length of the time step is set in section 2.
@@ -901,8 +902,9 @@ Template:
 - **Decision:** the unseen players of a team are those on the pitch (1.3) but not listed in the frame. A condition is true if it holds for every way of placing them outside `seen`, false if for none, and unknown otherwise. Conditions combine with three-valued AND, OR and NOT. Counts and order measures are computed as a lowest and highest possible value. A missing frame means `seen` is empty.
 - **Why / forced by:** P08, P09, P16, P17, P19 and P24 all say that players outside the visible area make the answer unknown or a range.
 - **Rejected:** unknown whenever the region touches outside `seen`; guessing where unseen players are.
-- **Cost:** can give unknown where the exact answer is definite (shared unseen players across conditions); never a wrong true or false.
-- **To verify:** the 360 list is complete inside the visible area (needs `data/`).
+- **Cost:** can give unknown where the exact answer is definite (shared unseen players across conditions). A true or false is only as good as the two points below.
+- **Assumption, not verified:** the 360 list is complete inside the visible area. It cannot be checked without tracking for the same match.
+- **Interpreter limit:** unseen players are tried on a 1 m grid, so an off-camera strip thinner than 1 m can be missed.
 - **Status:** proposed, to be approved.
 
 ### D-028: Possession is defined by the language from controlling events (1.8)
