@@ -22,7 +22,9 @@
 PATTERN rest_defence ON match M WITHIN POSSESSION:
   f : event(team = US, location IN OppHalf@US);
   a : event(team = US, location IN OppHalf@US)*
-  WHERE count(players(US, f.t) WHERE NOT keeper AND x <= f.location.x - 15m) >= 3
+  WHERE NOT EXISTS g : event(team = US, location IN OppHalf@US, same_possession(g, f))
+          BETWEEN possession(f).start AND f.t          -- f is the first such event
+    AND count(players(US, f.t) WHERE NOT keeper AND x <= f.location.x - 15m) >= 3
     AND ALL e IN a WHERE
           (count(players(US, e.t) WHERE NOT keeper AND x <= e.location.x - 15m) >= 3)
   RETURN clip(f.t, f.t);

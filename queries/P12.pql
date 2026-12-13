@@ -8,8 +8,7 @@
 -- Choices:
 --   * built from a plain pass plus geometry, NOT from StatsBomb's cross flag,
 --     so the result can be compared with that flag
---   * wide: |y| >= 20.16 m (outside the penalty-box width), written inline
---     because 3.2 has no ZONE definitions
+--   * wide: zone Wide in lib/zones.pql (outside the penalty-box width)
 --   * the pass starts in the opponent's half (x >= 0). Opta gives no limit;
 --     this is our choice, so a long diagonal from our own half does not count.
 --     Review: the final third (x >= 17.5) may fit better
@@ -25,10 +24,12 @@
 -- Needs from the language: end_location on events, comparisons on coordinates,
 -- absolute value.
 
+INCLUDE lib/zones.pql;   -- Wide
+
 PATTERN cross ON match M:
   c : pass(team = US, restart != corner)
   WHERE c.location.x >= 0m
-    AND abs(c.location.y) >= 20.16m
+    AND c.location IN Wide
     AND c.end_location.x >= 36m
     AND c.end_location IN Centre@US
     AND abs(c.location.y) - abs(c.end_location.y) >= 5m

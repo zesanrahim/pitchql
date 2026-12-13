@@ -92,12 +92,50 @@ class Checker:
                 raise TypeErr(f"line {d.line}: {d.name} is defined twice")
             self.defs[d.name] = d
         self.errors: List[str] = []
+        self.zones = set()
+        for z in prog.zones:
+            if z.name in ZONES or z.name in self.zones or z.name in self.defs:
+                self.err(z, f"zone {z.name}: that name is already used")
+            self.zones.add(z.name)
+            self.zone_cond(z.cond)
         self._def_types: Dict[str, str] = {}
         self._visiting: List[str] = []
 
     def err(self, node, msg):
         self.errors.append(f"line {getattr(node, 'line', 0)}: {msg}")
         return "Any"
+
+    # --- zones (D-068) ---
+    def zone_cond(self, n):
+        """Only <= and >= joined by AND / OR, so the zone is closed (1.9)."""
+        if isinstance(n, (And, Or)):
+            self.zone_cond(n.left)
+            self.zone_cond(n.right)
+        elif isinstance(n, Cmp) and n.op in ("<=", ">="):
+            for side in (n.left, n.right):
+                if self.zone_value(side) != "Distance":
+                    self.err(n, f"`{show(n)}`: a zone compares distances")
+        else:
+            self.err(n, f"`{show(n)}`: a zone uses only <=, >=, AND and OR")
+
+    def zone_value(self, n):
+        if isinstance(n, Num):
+            return UNIT_TYPE[n.unit]
+        if isinstance(n, Name) and n.id in ("x", "y"):
+            return "Distance"
+        if isinstance(n, Abs):
+            return self.zone_value(n.expr)
+        if isinstance(n, Call) and n.fn == "abs" and len(n.args) == 1:
+            return self.zone_value(n.args[0])
+        if isinstance(n, Bin):
+            types = (self.zone_value(n.left), self.zone_value(n.right))
+            if n.op in ("+", "-") and types[0] == types[1]:
+                return types[0]
+            if n.op == "*" and "Number" in types:
+                return types[0] if types[1] == "Number" else types[1]
+            if n.op == "/" and types[1] == "Number":
+                return types[0]
+        return self.err(n, f"`{show(n)}`: a zone can only use x, y and literal values")
 
     # --- definitions ---
     def def_type(self, name: str) -> str:
@@ -134,6 +172,10 @@ class Checker:
             if st.name in env:
                 self.err(st, f"step name {st.name} is used twice")
             kind = self.step_kind(st)
+            if kind != "Event" and (st.after is not None or st.before is not None):
+                self.err(st, f"{st.name}: AFTER and BEFORE are for event steps only (D-067)")
+            if kind != "Interval" and st.args:
+                self.err(st, f"{st.name}: `{show(st.args[0])}` is not a test; only a state step takes arguments")
             senv = dict(env)
             if kind == "Event":
                 senv["__self__"] = "Event"
@@ -146,6 +188,11 @@ class Checker:
             if st.test is not None:
                 self.truth(st.test, senv)
             env[st.name] = "List" if st.repeated else kind
+        first = p.steps[0]      # a repeated first step needs something to end it (4.2)
+        if first.repeated and first.after is None and first.before is None and \
+                not any(x.after is None and x.before is None for x in p.steps[1:]):
+            self.err(first, f"{first.name}: nothing ends this repeated step; give it BEFORE, "
+                            "or follow it with a step that has no AFTER or BEFORE")
         for st in p.steps:   # AFTER / BEFORE may name later steps (P01: BEFORE bp)
             for b in (st.after, st.before):
                 if b is not None:
@@ -194,6 +241,8 @@ class Checker:
         if isinstance(n, Name):
             return self.name(n, env)
         if isinstance(n, ZoneRef):
+            if n.name not in ZONES | self.zones:
+                return self.err(n, f"`{show(n)}`: unknown zone {n.name}")
             if n.role not in ("US", "OPP"):
                 return self.err(n, f"`{show(n)}`: a zone's view is US or OPP")
             return "Zone"
@@ -271,7 +320,7 @@ class Checker:
             return ATTRS["Possession"][n.id]
         if n.id in ("US", "OPP"):
             return "Role"
-        if n.id in ZONES:
+        if n.id in ZONES or n.id in self.zones:
             return "Zone"
         if n.id in self.defs:
             d = self.defs[n.id]

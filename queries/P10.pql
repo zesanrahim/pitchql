@@ -16,18 +16,19 @@
 --   * "end in a shot or a touch in their box": after the 10th pass, a shot by
 --     us, or a touch (as above) in their box, in the same possession. It need
 --     not be the LAST event of the possession (3.2 has no "last event")
---   * their box: x >= 36 m and |y| <= 20.16 m (placeholder, written inline
---     because 3.2 has no ZONE definitions; D-040 says the pitch size varies)
+--   * their box: zone TheirBox in lib/zones.pql (placeholder; fixed metres,
+--     although D-040 says the pitch size varies)
 --   * one match per possession; the clip runs from the first pass to the finish
 --
 -- Needs from the language: WITHIN POSSESSION, {10,} repetition, possession(e).first.
 
+INCLUDE lib/zones.pql;   -- TheirBox
+
 DEFINE touch(e) AS e.type IN {pass, cross, shot, carry, receipt, dribble};
-DEFINE in_their_box(e) AS e.location.x >= 36m AND abs(e.location.y) <= 20.16m;
 
 PATTERN build_up_attack ON match M WITHIN POSSESSION:
   p : pass(team = US){10,};
-  t : event(team = US) AFTER p.last
+  t : event(team = US)              -- after the passes, by the order written
   WHERE possession(p.first).first.restart = open_play
-    AND (t.type = shot OR (touch(t) AND in_their_box(t)))
+    AND (t.type = shot OR (touch(t) AND t.location IN TheirBox))
   RETURN clip(p.first.t, t.t);

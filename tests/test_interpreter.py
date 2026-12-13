@@ -170,6 +170,117 @@ class Matcher(unittest.TestCase):
                   " WHERE r.t - b.t <= 8 RETURN r;")
         self.assertTrue(any("needs its unit" in e for e in check(p)))
 
+    def test_last_list_runs_to_end_of_possession(self):
+        """D-069: P03's moves and P11's passes are all of them, not the first."""
+        b = Build()
+        b.add("pass", OPP, 1, (0.0, 0.0), (5.0, 0.0))
+        b.add("recovery", US, 2, (-20.0, 0.0))
+        for t, x in ((3, -20.0), (5, -5.0), (7, 10.0)):
+            b.add("carry", US, t, (x, 0.0), (x + 15.75, 0.0))
+        p = parse_file(ROOT / "queries" / "P03.pql")
+        res = run_pattern(b.match(), p, p.patterns[0])
+        self.assertEqual([len(r.bindings["m"]) for r in res], [3])
+
+        b = Build()
+        for t in range(1, 7):                 # six passes: more than P11 allows
+            b.add("pass", OPP, t, (30.0, 0.0), (28.0, 0.0))
+        p = parse_file(ROOT / "queries" / "P11.pql")
+        self.assertEqual(run_pattern(b.match(), p, p.patterns[0]), [])
+
+    def test_true_match_beats_earlier_unknown_one(self):
+        b = Build()
+        b.add("pass", US, 1, (0.0, 0.0))
+        b.add("shot", US, 2, (30.0, 0.0))                          # no frame: unknown
+        s = b.add("shot", US, 3, (30.0, 0.0))
+        b.frame(s, [1.0] * 11)
+        res = self.run_one(b.match(), """PATTERN q ON match M:
+          a : pass(team = US);
+          s : shot(team = US)
+          WHERE count(players(US, s.t) WHERE x >= 0m) >= 1
+          RETURN a, s;""")
+        self.assertEqual([(r.truth, r.bindings["s"].t) for r in res], [(True, 3.0)])
+
+    def test_unknown_list_member(self):
+        b = Build()
+        b.add("pass", US, 1, (0.0, 0.0))
+        p1 = b.add("pressure", US, 2, (0.0, 0.0))
+        b.frame(p1, [1.0] * 11)
+        b.add("pressure", US, 3, (0.0, 0.0))                       # no frame: possible member
+        b.add("shot", US, 4, (30.0, 0.0))
+        m = b.match()
+
+        def truths(where):
+            return [r.truth for r in self.run_one(m, """PATTERN q ON match M:
+              a : pass(team = US);
+              p : pressure(team = US, count(players(US, t) WHERE x >= 0m) >= 1)+;
+              s : shot(team = US)
+              """ + where + " RETURN a, p, s;")]
+        self.assertEqual(truths(""), [True])
+        self.assertEqual(truths("WHERE count(p) >= 1"), [True])
+        self.assertEqual(truths("WHERE count(p) >= 2"), [UNKNOWN])
+        self.assertEqual(truths("WHERE count(p WHERE t >= a.t) >= 2"), [UNKNOWN])
+        self.assertEqual(truths("WHERE p.last.t > a.t"), [UNKNOWN])
+        self.assertEqual(truths("WHERE ALL x IN p WHERE x.team = US"), [True])
+        self.assertEqual(truths("WHERE EXISTS x IN p WHERE x.t > a.t + 1s"), [UNKNOWN])
+
+    def test_loose_syntax_rejected(self):
+        for body in ("a : pass(){1.5,}; RETURN a;", "a : pass() AFTER 1s AFTER 2s; RETURN a;",
+                     "a : pass(team = US,); RETURN a;", "a : pass() WHERE count(a,) > 0 RETURN a;"):
+            with self.assertRaises(SyntaxErr, msg=body):
+                parse("PATTERN t ON match M:\n " + body)
+        for body, word in (("a : pass(keeper); RETURN a;", "only a state step"),
+                           ("a : pass()+; RETURN a;", "nothing ends")):
+            errs = check(parse("PATTERN t ON match M:\n " + body))
+            self.assertTrue(any(word in x for x in errs), (body, errs))
+
+    def test_p10_runs(self):
+        p = parse_file(ROOT / "queries" / "P10.pql")
+
+        def lengths(passes, shot):
+            b = Build()
+            for t in range(1, passes + 1):
+                b.add("pass", US, t, (0.0, 0.0), (1.0, 0.0))
+            if shot:
+                b.add("shot", US, passes + 1, (40.0, 0.0))
+            return [len(r.bindings["p"]) for r in run_pattern(b.match(), p, p.patterns[0])]
+        self.assertEqual(lengths(10, True), [10])
+        self.assertEqual(lengths(9, True), [])
+        self.assertEqual(lengths(14, True), [14])
+        self.assertEqual(lengths(12, False), [])
+
+    def test_authored_zone(self):
+        """D-068: closed edges, @OPP mirrors, and unseen players can be in it."""
+        b = Build()
+        e = b.add("pass", US, 1, (0.0, 20.0), (5.0, -20.0))
+        b.frames[e.id] = Frame("freeze", e.period, e.t, e.location, [], [])
+        m = b.match()
+
+        def truths(cond):
+            src = ("ZONE Side AS y >= 20m;\n"
+                   "PATTERN q ON match M:\n  e : event(team = US)\n  WHERE " + cond +
+                   "\n  RETURN instant(e.t);")
+            return [r.truth for r in self.run_one(m, src)]
+        self.assertEqual(truths("e.location IN Side"), [True])            # on the edge
+        self.assertEqual(truths("e.location IN Side@OPP"), [])
+        self.assertEqual(truths("e.end_location IN Side@OPP"), [True])
+        self.assertEqual(truths("count(players(US, e.t) WHERE loc IN Side) >= 1"), [UNKNOWN])
+
+    def test_bad_zone_rejected(self):
+        for src in ("ZONE Z AS y > 20m;", "ZONE Z AS y >= 20;", "ZONE Z AS t >= 1m;",
+                    "ZONE OppHalf AS x >= 0m;"):
+            self.assertTrue(check(parse(src)), src)
+        p = parse("PATTERN t ON match M:\n e : event(location IN Nowhere@US);\n RETURN e;")
+        self.assertTrue(any("unknown zone" in x for x in check(p)))
+
+    def test_every_query_passes_the_checker(self):
+        for f in sorted((ROOT / "queries").glob("P*.pql")):
+            self.assertEqual(check(parse_file(f)), [], f.name)
+
+    def test_order_override_rejected_on_state_step(self):
+        p = parse("DEFINE fast(p) AS STATE speed(p) >= 3 m/s FOR >= 1s;\n"
+                  "PATTERN t ON match M:\n p : player(team = US);\n m : fast(p) AFTER 1s;\n RETURN m;")
+        self.assertTrue(any("event steps only" in e for e in check(p)))
+
     def test_no_bounded_repeat(self):
         with self.assertRaises(SyntaxErr):
             parse("PATTERN t ON match M:\n b : pass(team = US){2,4};\n RETURN b;")

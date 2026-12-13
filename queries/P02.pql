@@ -12,11 +12,19 @@
 --   * every pressing action in the window is its own match, because
 --     StatsBomb's counterpress flag is per event
 --
+-- TO REWRITE: this query does not yet do "every pressing action is its own
+-- match". Rule 4.6 keeps one match per start event, so only the first pressing
+-- action after each turnover is returned. One idea, not tested: make the
+-- pressing action the only step and test for a turnover before it with
+-- NOT NOT EXISTS t : turnover(team = OPP) BETWEEN a.t - 5s AND a.t
+--
 -- Needs from the language: a turnover definition, "any of these types", time
 -- difference. Added block, interception and dribbled past to 1.4.
 
+INCLUDE lib/events.pql;   -- turnover(e)
+
 PATTERN counterpress ON match M:
-  t : turnover(from = US, restart = open_play);
+  t : turnover(team = OPP);
   a : event(team = US, type IN {Pressure, Duel, Interception, Block, Foul, DribbledPast})
   WHERE gameclock(a) - gameclock(t) <= 5s
   RETURN a;
