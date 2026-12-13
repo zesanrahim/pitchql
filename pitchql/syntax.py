@@ -279,6 +279,14 @@ class Parser:
             return True
         return False
 
+    def more(self, close: str) -> bool:
+        """Take a comma between list items; one just before `close` is an error."""
+        if not self.opt(","):
+            return False
+        if self.at(close):
+            raise SyntaxErr(f"line {self.tok.line}: a comma before {close!r}")
+        return True
+
     def ident(self) -> str:
         return self.take(kind="id").text
 
@@ -316,7 +324,7 @@ class Parser:
         params = []
         while not self.at(")"):
             params.append(self.ident())
-            if not self.opt(","):
+            if not self.more(")"):
                 break
         self.take(")")
         self.take("AS")
@@ -373,7 +381,7 @@ class Parser:
         items = []
         while not self.at(")"):
             items.append(self.expr())
-            if not self.opt(","):
+            if not self.more(")"):
                 break
         self.take(")")
         args = [x for x in items if isinstance(x, Name)]          # bare names: state-step arguments
@@ -391,6 +399,8 @@ class Parser:
             n = self.take(kind="num")
             if n.value[1]:
                 raise SyntaxErr(f"line {n.line}: a repeat count has no unit")
+            if n.value[0] != int(n.value[0]):
+                raise SyntaxErr(f"line {n.line}: a repeat count is a whole number")
             self.take(",")
             if not self.at("}"):
                 raise SyntaxErr(f"line {n.line}: only {{n,}} is allowed, no maximum (D-049)")
@@ -398,6 +408,8 @@ class Parser:
             st.min, st.repeated = int(n.value[0]), True
         while self.at("AFTER") or self.at("BEFORE"):
             which = self.take().text
+            if getattr(st, which.lower()) is not None:
+                raise SyntaxErr(f"line {self.tok.line}: step {name!r} has two {which}")
             val = self.additive()
             setattr(st, which.lower(), val)
         if not self.opt(";") and not (self.at("WHERE") or self.at("RETURN")):
@@ -453,7 +465,7 @@ class Parser:
         items = []
         while not self.at(")"):
             items.append(self.expr())
-            if not self.opt(","):
+            if not self.more(")"):
                 break
         self.take(")")
         test = None
@@ -539,7 +551,7 @@ class Parser:
             items = []
             while not self.at("}"):
                 items.append(self.additive())
-                if not self.opt(","):
+                if not self.more("}"):
                     break
             self.take("}")
             return SetLit(items, t.line)
@@ -562,7 +574,7 @@ class Parser:
                 args = []
                 while not self.at(")"):
                     args.append(self.arg())
-                    if not self.opt(","):
+                    if not self.more(")"):
                         break
                 self.take(")")
                 return Call(t.text, args, t.line)

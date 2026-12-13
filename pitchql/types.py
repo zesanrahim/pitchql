@@ -174,6 +174,8 @@ class Checker:
             kind = self.step_kind(st)
             if kind != "Event" and (st.after is not None or st.before is not None):
                 self.err(st, f"{st.name}: AFTER and BEFORE are for event steps only (D-067)")
+            if kind != "Interval" and st.args:
+                self.err(st, f"{st.name}: `{show(st.args[0])}` is not a test; only a state step takes arguments")
             senv = dict(env)
             if kind == "Event":
                 senv["__self__"] = "Event"
@@ -186,6 +188,11 @@ class Checker:
             if st.test is not None:
                 self.truth(st.test, senv)
             env[st.name] = "List" if st.repeated else kind
+        first = p.steps[0]      # a repeated first step needs something to end it (4.2)
+        if first.repeated and first.after is None and first.before is None and \
+                not any(x.after is None and x.before is None for x in p.steps[1:]):
+            self.err(first, f"{first.name}: nothing ends this repeated step; give it BEFORE, "
+                            "or follow it with a step that has no AFTER or BEFORE")
         for st in p.steps:   # AFTER / BEFORE may name later steps (P01: BEFORE bp)
             for b in (st.after, st.before):
                 if b is not None:

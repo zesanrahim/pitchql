@@ -669,7 +669,7 @@ A name that is not a step, variable, field, zone or definition is read as a fixe
 Rules for reading it:
 - **Order (D-047).** Event steps happen in the order written. `AFTER` and `BEFORE` override that for a step, as for the presses in P01. State, possession and player steps have no default order (D-067, 4.5).
 - **Where a condition goes (D-048).** A test on one step is written in the step's brackets. A test that compares steps, or counts, goes in `WHERE`.
-- **Commas and bare names.** Commas between tests mean `AND`. A name standing alone between them is an argument (`p` in `forward_run(p)`), not a test. Inside a step's brackets, or after `set WHERE`, a bare field name (`team`, `location`, `x`, `keeper`) belongs to the event or player being tested.
+- **Commas and bare names.** Commas between tests mean `AND`. A name standing alone between them is an argument (`p` in `forward_run(p)`), not a test, so only a state step may have one. Inside a step's brackets, or after `set WHERE`, a bare field name (`team`, `location`, `x`, `keeper`) belongs to the event or player being tested.
 - **State steps** take the state's arguments in the brackets: `r : forward_run(p)`.
 - **Library tests as step types.** `r : regain(team = US)` means an event for which `regain` is true and whose team is `US`.
 - **Overrides.** A step has at most one `AFTER` and one `BEFORE`, in either order.
@@ -693,13 +693,15 @@ A step `s : type(test)` is satisfied by an event `e` when `e` has that type and 
 
 **Overrides.** `AFTER x` and `BEFORE y` replace the default for that step only. On a repeated step, `AFTER x` constrains its first event and `BEFORE y` its last (D-058). Later steps without an override still come after it.
 
-**Repetition.** A step with minimum `m` binds a list of at least `m` events of that type that pass `test`, all between its neighbours (or its overrides). A repeated step takes **every** qualifying event in that stretch, not a subset (D-033). A repeated **last** step with no `BEFORE` has no neighbour to close the stretch: under `WITHIN POSSESSION` it runs to the end of the possession, and `WHERE` is tested on that whole list; otherwise the match ends at the earliest event where it holds (4.6). A `*` step with no events binds an empty list. Conditions that read a list (`first`, `last`, `count`) follow the list's events.
+**Repetition.** A step with minimum `m` binds a list of at least `m` events of that type that pass `test`, all between its neighbours (or its overrides). A repeated step takes **every** qualifying event in that stretch, not a subset (D-033). A repeated **last** step with no `BEFORE` has no neighbour to close the stretch: under `WITHIN POSSESSION` it runs to the end of the possession, and `WHERE` is tested on that whole list; otherwise the match ends at the earliest event where it holds (4.6). A repeated **first** step needs something to end it: its own `BEFORE`, or a later step with no `AFTER` or `BEFORE`. Otherwise the pattern is rejected. A `*` step with no events binds an empty list. Conditions that read a list (`first`, `last`, `count`) follow the list's events.
 
 **Unknown inside a list.** An event whose `test` is unknown is *possibly* in the list. The list's count is then a range (lowest: only the true events, highest: true plus unknown), and comparisons on it follow 2.3. The minimum `m` is met for certain only by true events; if it needs unknown ones, the step is unknown. `EXISTS` is true only through a certain member, and `ALL` is false only through one. A condition that reads `.first` or `.last` when that event is only possibly in the list is unknown. A condition that does not read the list is not affected.
 
 ### 4.3 The pattern condition
 
 `WHERE` is evaluated once per candidate match, with three-valued AND, OR and NOT (D-027). A match is **true** if every step is true and the condition is true, **false** if any step or the condition is false, and **unknown** otherwise. False matches are dropped. Unknown matches are kept as *possible* and the analyst may discard them (1.5).
+
+**Measures over a set with unseen players.** `max`, `min`, `mean`, `sum`, `lowest(n)`, `highest(n)` and the line measures give a range: the lowest and highest result over the cases where each unseen player who could pass the filter takes their smallest or largest possible value, and each possible member is in or out. If in some case there is no result (too few players), the value may be none, and a comparison that would otherwise be true is unknown.
 
 ### 4.4 Negation
 
@@ -739,11 +741,12 @@ When several matches end at the same event, one is returned: a true match before
 A streaming run sees events and frames in time order and no future frames (Tier-1). The meaning above is written so that this makes no difference to the answer, only to *when* it is known:
 - a match whose last step has arrived and whose conditions use only earlier or equal times is reported at that step;
 - a negation window `[a, b]` is decided only when the clock passes `b`, and a possession-based rule only when the possession closes (1.8). The match is reported then;
+- a match waiting on two of these, such as a negation window and a closing possession, is reported at the later one;
 - events tied at the same `t` as the current event are not final until the clock moves past `t`, since the order inside a tie can still change what a window holds (1.7).
 
 An offline run reads the same data in one pass and reports each match with the same truth value. A true match is never withdrawn once reported. An unknown one may later be replaced by a true one from the same start event (4.6). A match that ends in a repeated last step under `WITHIN POSSESSION` is reported when the possession closes. This is the claim the hand-worked press-trap runs (offline and streaming) are meant to check.
 
-**Still open in 4:** P02 needs a rewrite: it wants one match for every pressing action, but 4.6 keeps one per start event, so only the first press after each turnover is returned. 4.6 also does not say which match to keep when steps are intervals and there is no ending event. The exact reporting delay for a match that needs both a closing possession and a closing window (the later of the two is assumed); `mean` and `lowest(n)` over a set with unseen players (a range, as in 2.3, not yet written out); whether the "possible" matches should carry a reason (which player was unseen).
+**Still open in 4:** P02 needs a rewrite: it wants one match for every pressing action, but 4.6 keeps one per start event, so only the first press after each turnover is returned. 4.6 also does not say which match to keep when steps are intervals and there is no ending event. Also open: whether the "possible" matches should carry a reason (which player was unseen).
 
 ## Decision log
 
@@ -1184,7 +1187,7 @@ Template:
 - **Status:** proposed by Kevin, to be approved by Kieran.
 
 ### D-069: Match selection and repeated steps, from the Section 4 review (4.2, 4.4, 4.6, 4.7)
-- **Decision:** (a) a repeated last step under `WITHIN POSSESSION` takes every qualifying event to the end of the possession; (b) from one start event, a true match is kept before an unknown one; (c) an unknown list member affects only the conditions that depend on it; (d) a negation window is cut at its period, not unknown beyond it; (e) a step follows every earlier step, not only the previous one.
+- **Decision:** (a) a repeated last step under `WITHIN POSSESSION` takes every qualifying event to the end of the possession; (b) from one start event, a true match is kept before an unknown one; (c) an unknown list member affects only the conditions that depend on it; (d) a negation window is cut at its period, not unknown beyond it; (e) a step follows every earlier step, not only the previous one; (f) a repeated first step must have something to end it.
 - **Why / forced by:** (a) P03 took only the first carry, P08's `ALL` held over an empty list and P11 counted no passes. (b) An unknown match hid a later true one. (c) One unseen event made the whole match unknown. (d) Nothing is played outside a period. (e) The text and the interpreter disagreed.
 - **Rejected:** longest list that satisfies `WHERE` (still ignores later events that break it); reporting both the unknown and the true match (one play twice).
 - **Cost:** a streaming run may replace an unknown match with a true one (4.7).

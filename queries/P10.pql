@@ -28,7 +28,7 @@ DEFINE touch(e) AS e.type IN {pass, cross, shot, carry, receipt, dribble};
 
 PATTERN build_up_attack ON match M WITHIN POSSESSION:
   p : pass(team = US){10,};
-  t : event(team = US) AFTER p.last
+  t : event(team = US)              -- after the passes, by the order written
   WHERE possession(p.first).first.restart = open_play
     AND (t.type = shot OR (touch(t) AND t.location IN TheirBox))
   RETURN clip(p.first.t, t.t);

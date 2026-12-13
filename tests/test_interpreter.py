@@ -206,6 +206,31 @@ class Matcher(unittest.TestCase):
         self.assertEqual(truths("WHERE ALL x IN p WHERE x.team = US"), [True])
         self.assertEqual(truths("WHERE EXISTS x IN p WHERE x.t > a.t + 1s"), [UNKNOWN])
 
+    def test_loose_syntax_rejected(self):
+        for body in ("a : pass(){1.5,}; RETURN a;", "a : pass() AFTER 1s AFTER 2s; RETURN a;",
+                     "a : pass(team = US,); RETURN a;", "a : pass() WHERE count(a,) > 0 RETURN a;"):
+            with self.assertRaises(SyntaxErr, msg=body):
+                parse("PATTERN t ON match M:\n " + body)
+        for body, word in (("a : pass(keeper); RETURN a;", "only a state step"),
+                           ("a : pass()+; RETURN a;", "nothing ends")):
+            errs = check(parse("PATTERN t ON match M:\n " + body))
+            self.assertTrue(any(word in x for x in errs), (body, errs))
+
+    def test_p10_runs(self):
+        p = parse_file(ROOT / "queries" / "P10.pql")
+
+        def lengths(passes, shot):
+            b = Build()
+            for t in range(1, passes + 1):
+                b.add("pass", US, t, (0.0, 0.0), (1.0, 0.0))
+            if shot:
+                b.add("shot", US, passes + 1, (40.0, 0.0))
+            return [len(r.bindings["p"]) for r in run_pattern(b.match(), p, p.patterns[0])]
+        self.assertEqual(lengths(10, True), [10])
+        self.assertEqual(lengths(9, True), [])
+        self.assertEqual(lengths(14, True), [14])
+        self.assertEqual(lengths(12, False), [])
+
     def test_authored_zone(self):
         """D-068: closed edges, @OPP mirrors, and unseen players can be in it."""
         b = Build()
