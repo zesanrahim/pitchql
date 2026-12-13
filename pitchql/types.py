@@ -134,6 +134,8 @@ class Checker:
             if st.name in env:
                 self.err(st, f"step name {st.name} is used twice")
             kind = self.step_kind(st)
+            if kind != "Event" and (st.after is not None or st.before is not None):
+                self.err(st, f"{st.name}: AFTER and BEFORE are for event steps only (D-067)")
             senv = dict(env)
             if kind == "Event":
                 senv["__self__"] = "Event"

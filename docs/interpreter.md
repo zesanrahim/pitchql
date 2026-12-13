@@ -55,7 +55,7 @@ python3 -m unittest discover tests                              # 20 tests
 13. **`controlling(e)` and `change_of_holder(e)` are built-ins.** 1.8 computes possession from them before any query runs. `regain` and `turnover` are in `queries/lib/events.pql`. The regain rule is therefore written twice (Python and library), and a test checks that they agree on every event of the sample.
 14. **`players(R, t)` at a computed instant** (not an event's own) has no 360 frame, so every player is unseen. On-pitch players come from the last event at or before `t`.
 
-## Accepted on top of 3.2 (already used in the team's drafts)
+## Accepted on top of the first draft of 3.2 (now written into 3.2)
 
 - `INCLUDE path;` (paths relative to `queries/`).
 - Steps `p : player(...)`, `s : possession(...)`, and `m : some_state(p)` (binds an interval).

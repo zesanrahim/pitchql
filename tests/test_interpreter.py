@@ -153,6 +153,11 @@ class Matcher(unittest.TestCase):
                   " WHERE r.t - b.t <= 8 RETURN r;")
         self.assertTrue(any("needs its unit" in e for e in check(p)))
 
+    def test_order_override_rejected_on_state_step(self):
+        p = parse("DEFINE fast(p) AS STATE speed(p) >= 3 m/s FOR >= 1s;\n"
+                  "PATTERN t ON match M:\n p : player(team = US);\n m : fast(p) AFTER 1s;\n RETURN m;")
+        self.assertTrue(any("event steps only" in e for e in check(p)))
+
     def test_no_bounded_repeat(self):
         with self.assertRaises(SyntaxErr):
             parse("PATTERN t ON match M:\n b : pass(team = US){2,4};\n RETURN b;")

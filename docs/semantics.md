@@ -497,7 +497,7 @@ Every operation follows the rule in 1.5. A filter that cannot tell whether an un
 
 ### 2.4 Repeated steps are lists (D-036)
 
-A step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds a `List<Event>` in event order.
+An event step without repetition binds an `Event`. A step with `+`, `*` or `{n,}` binds a `List<Event>` in event order. State, possession and player steps bind other things and cannot repeat (D-067).
 - A field cannot be read from a list: `b.location` is rejected.
 - Write which one is meant: `b.first`, `b.last`, `ALL x IN b WHERE ...`, `EXISTS x IN b WHERE ...`, `count(b)`. [`ANY` renamed `EXISTS`, D-051]
 - On an empty list, `first` and `last` are none, `ALL` is true and `EXISTS` is false.
@@ -575,55 +575,90 @@ Syntax follows what the corpus patterns and the semantics need, not the shape of
 ### 3.1 Abstract syntax
 
 ```
+Program    = { includes : [path], definitions : [Definition], patterns : [Pattern] }
 Pattern    = { name, scope, sides?, steps : [Step], condition : Truth, result : Result }
 scope      = Any | WithinPossession                          -- D-054
 sides      = (var, [Zone])                                   -- run once per zone (D-039)
 
-Step       = { name, type : EventType, test : Truth, min : Number, after?, before? }
+Step       = EventStep      { name, type : StepType, test : Truth, min : Number, repeats, after?, before? }
+           | StateStep      { name, state : Definition, args }        -- binds an Interval (D-067)
+           | PossessionStep { name, test : Truth }                    -- binds a Possession
+           | PlayerStep     { name, test : Truth }                    -- binds a Player
+StepType   = event | an EventType | controlling | a Definition of one event (regain, turnover)
              -- min = 1 for a plain step, n for {n,}, 1 for +, 0 for *;  no maximum (D-049)
-             -- a step with min = 1 and no repeat binds an Event, any repeat binds a List<Event> (2.4)
+             -- a step that does not repeat binds an Event, a repeating one binds a List<Event> (2.4)
              -- after, before : Instant   (override of the default order, D-047)
 
-Truth      = Compare(Value, op, Value) | In(Location, Zone)
-           | And(Truth, Truth) | Or(Truth, Truth) | Not(Truth)
-           | Count(Set, op, Number) | Exists(var, Set, Truth) | All(var, Set, Truth)   -- D-051
-           | Absent(type, test, from : Instant, to : Instant)                            -- D-050
+Truth      = Compare(Value, op, Value) | In(Value, Zone | Interval | {Value}) | NotIn(...)
+           | And(Truth, Truth) | Or(Truth, Truth) | Not(Truth) | Call(a test)
+           | Exists(var, Set, Truth) | All(var, Set, Truth)          -- D-051
+           | Absent(var, StepType, test, from : Instant, to : Instant)   -- D-050
 
-Value      = Literal(number, unit) | Part(step, part) | Call(builtin, [Value])
-             | Agg(max | min | mean, Value over Set) | Pick(lowest | highest, n, Value over Set)   -- D-052
-part       = t | first | last | start | end | field
-Set        = players(Role, Instant) | List<Event> | Set filtered by Truth
+Value      = Literal(number, unit) | a name | Part(step, part) | Call(function, [Value])
+           | Arithmetic(Value, + - * /, Value) | Abs(Value)
+           | Count(Set)                                              -- D-051
+           | Agg(max | min | mean | sum, Value over Set)             -- D-052, D-063
+           | Pick(lowest | highest, n, Value over Set)
+           | Line(lowest_line | highest_line, n, gap, min, Value over Set)   -- D-062
+part       = t | first | last | start | end | period | clock | field
+             -- period and clock are parts of an instant [PROPOSED]
+Set        = players(Role, Instant) | List<Event> | List<Interval> | Set filtered by Truth
 
-Definition = { name, params, body : Value | Set | Truth | State }                       -- D-053
+Definition = { name, params, body : Value | Truth | State }          -- D-053
 State      = { test : Truth, min_length : Duration, bridge? : Duration }
 
-Result     = Clip(Instant, Instant) | At(Instant) | Steps([name])                       -- D-055
+Result     = Clip(Instant, Instant) | At(Instant) | Steps([name])    -- D-055
 ```
 
-Built-in calls (D-053): `players`, `gameclock`, `distance`, `speed`, `velocity`, `angle_from_straight_back`, `possession`, `same_possession`, `carrier`, `has_ball`, `keeper`, `next`, `prev`, `abs`. Everything tactical (`regain`, `turnover`, `last_line`, `behind`, `forward_run`, `width`) is a `Definition` in the shared library, `queries/lib/`.
+Built-in calls (D-053):
+- events: `gameclock`, `angle_from_straight_back`, `next`, `prev`, `controlling`, `change_of_holder`
+- possession and score: `possession`, `same_possession`, `has_ball`, `score`
+- players and ball: `players`, `keeper`, `ball`, `distance`, `position`, `speed`, `velocity`, `closing_speed`, `carrier`
+- other: `abs`, `opposite`
+
+Everything tactical (`regain`, `turnover`, `last_line`, `forward_run`, `in_shape`) is a `Definition` in the shared library, `queries/lib/`.
 
 ### 3.2 Concrete syntax
 
 ```
+program  ::= (include | define | pattern)*
+include  ::= "INCLUDE" path ";"
 pattern  ::= "PATTERN" name "ON match" var ["WITHIN POSSESSION"] ["FOR" var "IN" "{" zone ("," zone)* "}"] ":"
              step+ ["WHERE" truth] "RETURN" result ";"
-step     ::= name ":" type "(" test ")" [repeat] ["AFTER" instant] ["BEFORE" instant] ";"
+step     ::= name ":" type "(" [tests] ")" [repeat] ["AFTER" value] ["BEFORE" value] [";"]
+tests    ::= truth ("," truth)*
 repeat   ::= "+" | "*" | "{" number ",}"
-truth    ::= truth ("AND" | "OR") truth | "NOT" truth | comparison | value "IN" zone
-           | "count(" set ")" op number
-           | "EXISTS" var "IN" set "WHERE" truth | "ALL" var "IN" set "WHERE" truth
-           | "NOT EXISTS" var ":" type "(" test ")" "BETWEEN" instant "AND" instant
-result   ::= "clip(" instant "," instant ")" | "instant(" instant ")" | name ("," name)*
-define   ::= "DEFINE" name "(" params ")" "AS" (expression | "STATE" truth "FOR >=" duration ["BRIDGE" duration]) ";"
+truth    ::= truth ("AND" | "OR") truth | "NOT" truth | "(" truth ")"
+           | value [op value] | value ["NOT"] "IN" value
+           | ("EXISTS" | "ALL") var "IN" set "WHERE" simple
+           | "NOT EXISTS" var ":" type "(" [tests] ")" "BETWEEN" value "AND" value
+simple   ::= one comparison, "IN" test or "NOT ..." ; anything longer goes in brackets
+value    ::= literal | name | value "." part | zone "@" role | call
+           | value ("+" | "-" | "*" | "/") value | "-" value | "(" value ")" | "|" value "|"
+           | "{" value ("," value)* "}"
+call     ::= name "(" [arg ("," arg)*] ")"
+arg      ::= truth | set | value "OF" set
+set      ::= value ["WHERE" truth]
+result   ::= "clip(" value "," value ")" | "instant(" value ")" | name ("," name)*
+define   ::= "DEFINE" name "(" [name ("," name)*] ")" "AS"
+             (truth | value | "STATE" truth "FOR >=" value ["BRIDGE" value]) ";"
 ```
 
 Rules for reading it:
-- **Order (D-047).** Steps happen in the order written. `AFTER` and `BEFORE` override that for a step, as for the presses in P01.
-- **Where a condition goes (D-048).** A test on one event is written in the step's brackets. A test that compares steps, or counts, goes in `WHERE`.
-- **Naming a step's parts (D-056).** `.t`, `.first`, `.last`, `.start`, `.end`, and `next(x)`, `prev(x)`. Nothing else.
-- **Units (D-035).** Every number carries its unit, as in 2.2.
+- **Order (D-047).** Event steps happen in the order written. `AFTER` and `BEFORE` override that for a step, as for the presses in P01. State, possession and player steps have no default order (D-067, 4.5).
+- **Where a condition goes (D-048).** A test on one step is written in the step's brackets. A test that compares steps, or counts, goes in `WHERE`.
+- **Commas and bare names.** Commas between tests mean `AND`. Inside a step's brackets, or after `set WHERE`, a bare field name (`team`, `location`, `x`, `keeper`) belongs to the event or player being tested.
+- **State steps** take the state's arguments in the brackets: `r : forward_run(p)`.
+- **Library tests as step types.** `r : regain(team = US)` means an event for which `regain` is true and whose team is `US`.
+- **Semicolons.** A step ends with `;`. The last step before `WHERE` or `RETURN` may leave it out.
+- **Includes.** Paths are relative to `queries/`.
+- **Naming a step's parts (D-056).** `.t`, `.first`, `.last`, `.start`, `.end`, the fields of what the step binds, and `next(x)`, `prev(x)`. An instant also has `.period` and `.clock` (P21) [PROPOSED].
+- **Units (D-035).** A measure carries its unit, as in 2.2. Counts and ratios are plain numbers.
 
-**Still open in 3:** how `AFTER` and `BEFORE` attach to a repeated step (the exact point they compare against); whether bridged frames count toward a state's length and whether an unknown frame can be bridged (4 and 1.10); the name clashes in `queries/lib/` (`last_line` is defined twice).
+**Still open in 3:**
+- D-045 says each `DEFINE` argument has a declared type, but there is no way to write one here and no query does.
+- 1.9 lets an author define a zone, but there is no syntax for it. `queries/lib/zones.pql` uses `ZONE`, so it does not parse; no query includes it.
+- The name `low_block` is defined differently in P05 and P21. They are never loaded together.
 
 ## 4. Semantics **[PROPOSED by Kieran, to be approved]**
 
@@ -635,7 +670,7 @@ A step `s : type(test)` is satisfied by an event `e` when `e` has that type and 
 
 ### 4.2 Sequences and repetition
 
-**Order.** Candidate events for steps 1..n are chosen so that the event for step k+1 comes after the event for step k in the total order (`period`, `t`, `seq`, 1.7). For a repeated step, "the event" is its whole list: step k+1 must come after the **last** event of the list (D-057). All events of a match are in one period (D-005). Other events may sit between steps (D-034).
+**Order.** This applies to event steps only; other steps are skipped over (D-067, 4.5). Candidate events are chosen so that the event for event step k+1 comes after the event for event step k in the total order (`period`, `t`, `seq`, 1.7). For a repeated step, "the event" is its whole list: step k+1 must come after the **last** event of the list (D-057). All events of a match are in one period (D-005). Other events may sit between steps (D-034).
 
 **Overrides.** `AFTER x` and `BEFORE y` replace the default for that step only. On a repeated step, `AFTER x` constrains its first event and `BEFORE y` its last (D-058). The step after it still follows its last event.
 
@@ -660,7 +695,21 @@ Events in the window are checked whatever their team, so the author names the te
 
 ### 4.5 State and intervals
 
-A `STATE` definition gives definite and possible intervals (1.10). `FOR >= d` keeps only intervals at least `d` long: the definite ones must be `d` long by definite frames, the possible ones by definite or unknown frames. `BRIDGE g` joins two intervals separated by a gap of at most `g`, where the gap frames are false. An unknown frame is never a gap (it stays part of the possible interval, D-059). An event tests a state at its own time `t` (is `t` inside an interval, 1.10). A state used as a step is an instant: the start of its interval.
+A `STATE` definition gives definite and possible intervals (1.10). `FOR >= d` keeps only intervals at least `d` long: the definite ones must be `d` long by definite frames, the possible ones by definite or unknown frames. `BRIDGE g` joins two intervals separated by a gap of at most `g`, where the gap frames are false. An unknown frame is never a gap (it stays part of the possible interval, D-059). An event tests a state at its own time `t` (is `t` inside an interval, 1.10).
+
+**Steps that are not events (D-067). [PROPOSED, to be approved]**
+
+| step | binds | value |
+|---|---|---|
+| `m : some_state(args)` | one `Interval` of that state | true or unknown, below |
+| `s : possession(test)` | one `Possession` (1.8) | the value of `test` |
+| `p : player(test)` | one `Player` of the match | the value of `test` |
+
+- A state step binds the whole interval, so `m.start` and `m.end` can be read. It runs over each possible interval (1.10) after `BRIDGE` and `FOR`. If that interval contains definite intervals that pass `FOR`, the step binds each of them, with value true. Otherwise it binds the possible interval, with value unknown.
+- These steps take no part in the default order. Writing one before another says nothing about time: every time relation is written in `WHERE` (for example `l.start >= h.end`).
+- They cannot repeat, and they take no `AFTER` or `BEFORE`.
+- Event steps in the same pattern keep their order among themselves (4.2).
+- An interval's `end` is known only when it closes, so a streaming run reports such a match then (4.7).
 
 ### 4.6 Which matches are returned (D-033)
 
@@ -675,7 +724,7 @@ A streaming run sees events and frames in time order and no future frames (Tier-
 
 An offline run reads the same data in one pass and reports each match with the same truth value. A match is never withdrawn once reported. This is the claim the hand-worked press-trap runs (offline and streaming) are meant to check.
 
-**Still open in 4:** the exact reporting delay for a match that needs both a closing possession and a closing window (the later of the two is assumed); `mean` and `lowest(n)` over a set with unseen players (a range, as in 2.3, not yet written out); whether the "possible" matches should carry a reason (which player was unseen).
+**Still open in 4:** P02 needs a rewrite: it wants one match for every pressing action, but 4.6 keeps one per start event, so only the first press after each turnover is returned. 4.6 also does not say which match to keep when steps are intervals and there is no ending event. The exact reporting delay for a match that needs both a closing possession and a closing window (the later of the two is assumed); `mean` and `lowest(n)` over a set with unseen players (a range, as in 2.3, not yet written out); whether the "possible" matches should carry a reason (which player was unseen).
 
 ## Decision log
 
@@ -1101,3 +1150,9 @@ Template:
 - **Why:** answers reviewer question 5. Real length numbers need real code, and 96 programs do not fit in the time left. The six cover repetition, negation, set counts, totals, state over time and lines.
 - **Rejected:** all 96 written (no time, and no engine here to run SQL or Flink); all on paper (no length numbers, and an inexpressibility claim with no attempt behind it).
 - **Status:** confirmed by Kieran in session; team not yet confirmed (Bashir owns the baselines).
+
+### D-067: State, possession and player steps (3.1, 4.5)
+- **Decision:** a state step binds its whole interval (true for a definite one, unknown for a possible one with no definite part). State, possession and player steps have no default order, cannot repeat, and take no `AFTER` or `BEFORE`; time relations between them go in `WHERE`.
+- **Why / forced by:** P05, P14, P21, P22 and P29 read `.start` and `.end`; P14's `beyond_line` overlaps its run and P28's receipt falls inside one, so "after the step written before" would break them. P21 and P22 had relied on written order and now say `>=` in `WHERE`.
+- **Rejected:** a state step is an instant, the start of its interval (the earlier text of 4.5); ordering state steps as written.
+- **Status:** proposed by Kevin, to be approved by Kieran.

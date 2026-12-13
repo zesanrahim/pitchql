@@ -34,7 +34,7 @@ PATTERN drop_when_leading_late ON match M:
   h : high_line(US);
   l : low_block(US)
   WHERE h.start.period = 2 AND h.start.clock >= 35min
-    AND l.start - h.end <= 3min
+    AND l.start >= h.end AND l.start - h.end <= 3min
     AND score(US, h.start) > score(OPP, h.start)
     AND NOT EXISTS g : shot(team = OPP, outcome = succeeded) BETWEEN h.start AND l.end
   RETURN clip(h.start, l.end);
