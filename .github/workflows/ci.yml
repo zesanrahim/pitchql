@@ -40,6 +40,10 @@ jobs:
       - name: Run tests
         run: python -m unittest discover -v tests
 
+      - name: Run queries on the sample match
+        if: matrix.python == '3.14'   # once is enough
+        run: python scripts/run_queries.py
+
   checks:
     name: Lint and corpus
     runs-on: ubuntu-latest
