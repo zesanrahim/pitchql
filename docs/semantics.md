@@ -626,33 +626,54 @@ Everything tactical (`regain`, `turnover`, `last_line`, `forward_run`, `in_shape
 program  ::= (include | zonedef | define | pattern)*
 include  ::= "INCLUDE" path ";"
 zonedef  ::= "ZONE" name "AS" truth ";"        -- truth: only x, y, literals, <=, >=, AND, OR
-pattern  ::= "PATTERN" name "ON match" var ["WITHIN POSSESSION"] ["FOR" var "IN" "{" zone ("," zone)* "}"] ":"
+define   ::= "DEFINE" name "(" [name ("," name)*] ")" "AS" body ";"
+body     ::= arg | "STATE" truth "FOR" ">=" value ["BRIDGE" value]
+
+pattern  ::= "PATTERN" name "ON" "match" name ["WITHIN" "POSSESSION"]
+             ["FOR" name "IN" "{" name ("," name)* "}"] ":"
              step+ ["WHERE" truth] "RETURN" result ";"
-step     ::= name ":" type "(" [tests] ")" [repeat] ["AFTER" value] ["BEFORE" value] [";"]
-tests    ::= truth ("," truth)*
-repeat   ::= "+" | "*" | "{" number ",}"
-truth    ::= truth ("AND" | "OR") truth | "NOT" truth | "(" truth ")"
-           | value [op value] | value ["NOT"] "IN" value
-           | ("EXISTS" | "ALL") var "IN" set "WHERE" simple
-           | "NOT EXISTS" var ":" type "(" [tests] ")" "BETWEEN" value "AND" value
-simple   ::= one comparison, "IN" test or "NOT ..." ; anything longer goes in brackets
-value    ::= literal | name | value "." part | zone "@" role | call
-           | value ("+" | "-" | "*" | "/") value | "-" value | "(" value ")" | "|" value "|"
-           | "{" value ("," value)* "}"
+step     ::= name ":" name "(" [truth ("," truth)*] ")" [repeat] (("AFTER" | "BEFORE") value)* [";"]
+repeat   ::= "+" | "*" | "{" count "," "}"
+result   ::= "clip" "(" value "," value ")" | "instant" "(" value ")" | name ("," name)*
+
+truth    ::= conj ("OR" conj)*
+conj     ::= test ("AND" test)*
+test     ::= "NOT" test | absent | value [op value] | value ["NOT"] "IN" value
+absent   ::= "NOT" "EXISTS" name ":" name "(" [truth ("," truth)*] ")" "BETWEEN" value "AND" value
+
+value    ::= term (("+" | "-") term)*
+term     ::= unary (("*" | "/") unary)*
+unary    ::= "-" unary | primary ("." name)*
+primary  ::= literal | name | zone | call | quant
+           | "(" truth ")" | "|" value "|" | "{" [value ("," value)*] "}"
+zone     ::= name "@" name
 call     ::= name "(" [arg ("," arg)*] ")"
-arg      ::= truth | set | value "OF" set
-set      ::= value ["WHERE" truth]
-result   ::= "clip(" value "," value ")" | "instant(" value ")" | name ("," name)*
-define   ::= "DEFINE" name "(" [name ("," name)*] ")" "AS"
-             (truth | value | "STATE" truth "FOR >=" value ["BRIDGE" value]) ";"
+quant    ::= ("EXISTS" | "ALL") name "IN" value "WHERE" test
+arg      ::= truth ["WHERE" truth] | value "OF" value ["WHERE" truth]
 ```
+
+The words the grammar uses:
+
+| term | meaning |
+|---|---|
+| `name` | a letter or `_`, then letters, digits or `_`. Case matters. It cannot be a reserved word |
+| reserved words | `PATTERN ON WITHIN POSSESSION FOR IN WHERE RETURN AFTER BEFORE AND OR NOT EXISTS ALL BETWEEN DEFINE AS STATE BRIDGE OF INCLUDE ZONE`. `match`, `clip` and `instant` are not reserved |
+| `literal` | a number such as `8` or `0.75`, with an optional unit written against it: `m` (metres), `s` (seconds), `min` (minutes, stored as seconds), `deg` (degrees), `m/s`. Only `m/s` may have a space before it |
+| `count` | a whole number with no unit |
+| `op` | `=`, `!=`, `<`, `<=`, `>`, `>=`. Comparisons do not chain: `1 < x < 3` is rejected |
+| `path` | the text up to the `;`, relative to `queries/`, such as `lib/zones.pql` |
+| comment | `--` to the end of the line |
+
+A name that is not a step, variable, field, zone or definition is read as a fixed value, such as `succeeded`, `open_play` or `Pressure`. A misspelt or missing field is therefore not always reported.
 
 Rules for reading it:
 - **Order (D-047).** Event steps happen in the order written. `AFTER` and `BEFORE` override that for a step, as for the presses in P01. State, possession and player steps have no default order (D-067, 4.5).
 - **Where a condition goes (D-048).** A test on one step is written in the step's brackets. A test that compares steps, or counts, goes in `WHERE`.
-- **Commas and bare names.** Commas between tests mean `AND`. Inside a step's brackets, or after `set WHERE`, a bare field name (`team`, `location`, `x`, `keeper`) belongs to the event or player being tested.
+- **Commas and bare names.** Commas between tests mean `AND`. A name standing alone between them is an argument (`p` in `forward_run(p)`), not a test. Inside a step's brackets, or after `set WHERE`, a bare field name (`team`, `location`, `x`, `keeper`) belongs to the event or player being tested.
 - **State steps** take the state's arguments in the brackets: `r : forward_run(p)`.
 - **Library tests as step types.** `r : regain(team = US)` means an event for which `regain` is true and whose team is `US`.
+- **Overrides.** A step has at most one `AFTER` and one `BEFORE`, in either order.
+- **Binding.** From loosest to tightest: `OR`, `AND`, `NOT`, comparisons and `IN`, `+ -`, `* /`, unary `-`, then `.` and `@`. The condition after `EXISTS ... WHERE` or `ALL ... WHERE` is one `test`, so join two with brackets.
 - **Semicolons.** A step ends with `;`. The last step before `WHERE` or `RETURN` may leave it out.
 - **Includes.** Paths are relative to `queries/`.
 - **Naming a step's parts (D-056).** `.t`, `.first`, `.last`, `.start`, `.end`, the fields of what the step binds, and `next(x)`, `prev(x)`. An instant also has `.period` and `.clock` (P21) [PROPOSED].
