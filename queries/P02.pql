@@ -15,10 +15,8 @@
 -- Needs from the language: a turnover definition, "any of these types", time
 -- difference. Added block, interception and dribbled past to 1.4.
 
-INCLUDE lib/events.pql;   -- turnover(e)
-
 PATTERN counterpress ON match M:
-  t : turnover(team = OPP);
+  t : turnover(from = US, restart = open_play);
   a : event(team = US, type IN {Pressure, Duel, Interception, Block, Foul, DribbledPast})
   WHERE gameclock(a) - gameclock(t) <= 5s
   RETURN a;

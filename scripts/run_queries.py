@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 from pitchql.__main__ import main as pitchql  # noqa: E402
 from tests.test_queries import NOT_YET_PASSING  # noqa: E402
 
-NEEDS_INCLUDE_ONLY = {"P01"}   # listed as not passing, but run with the events library
+NEEDS_INCLUDE_ONLY = {"P01", "P02"}   # listed as not passing, but run with the events library
 
 
 def main() -> int:

@@ -8,7 +8,7 @@ Zesan's Dec 9-12 task in `docs/schedule.md`. Built against Kieran's **draft** se
 python3 -m pitchql check queries/*.pql                          # parse + type check (section 2)
 python3 -m pitchql run queries/P20.pql                          # sample match 3795506, US = both teams (D-003)
 python3 -m pitchql run queries/P01.pql --include queries/lib/events.pql --match 3788741
-python3 -m unittest discover tests                              # 23 tests
+python3 -m unittest discover tests                              # 20 tests
 ```
 
 `run` options: `--data DIR`, `--match ID`, `--us home|away|both`, `--include LIB`, `--limit N`. Data download: `docs/loader_statsbomb.md`. Python 3.9, standard library only.
@@ -68,8 +68,7 @@ python3 -m unittest discover tests                              # 23 tests
 |---|---|
 | OK, runs on StatsBomb | P07, P17, P19, P20, P23, P24 |
 | OK, needs tracking | P18, P21, P22 |
-| OK, runs on StatsBomb (fixed after Dec 11) | P02 |
-| only missing `INCLUDE lib/events.pql;` | P01 |
+| only missing `INCLUDE lib/events.pql;` | P01, P02 |
 | type errors | P03 (`turnover` include; `forward_gain`, `ball_travel` not built in yet), P11 (`EXISTS e IN s` over a possession: 2.4 doesn't make a possession a list), P31 (`x.end` on an event, `dist`) |
 | syntax not in 3.2 | P04, P05, P06, P08, P09, P10, P12 (`ZONE` in `lib/zones.pql`), P13, P14 (`THROUGHOUT r:`), P15, P16, P25, P26-P28 and P30 (`CLUSTER` in `lib/units.pql`), P29, P32 |
 

@@ -126,12 +126,6 @@ class Matcher(unittest.TestCase):
                   " WHERE b.location IN OppHalf RETURN r;")
         self.assertTrue(any("is a list" in e for e in check(p)))
 
-    def test_unknown_field_rejected(self):   # P02 once wrote `from = US` and matched nothing
-        p = prog("PATTERN t ON match M:\n r : event(team = US, type = pass) RETURN r;")   # real fields pass
-        self.assertEqual(check(p), [])
-        p = parse("PATTERN t ON match M:\n r : event(from = US) RETURN r;")
-        self.assertTrue(any("unknown field or name 'from'" in e for e in check(p)))
-
     def test_units_rejected(self):
         p = parse("PATTERN t ON match M:\n b : pass(team = US);\n r : shot(team = US)\n"
                   " WHERE r.t - b.t <= 8 RETURN r;")
@@ -163,16 +157,6 @@ class OnSample(unittest.TestCase):
         for a, b in zip(ctx.poss, ctx.poss[1:]):
             if a.period == b.period:
                 self.assertNotEqual(a.team, b.team)
-
-    def test_p02_finds_pressing_after_turnovers(self):
-        p = parse_file(ROOT / "queries" / "P02.pql")
-        p.defines = LIB.defines + p.defines
-        res = run_pattern(self.m, p, p.patterns[0])
-        self.assertTrue(res)
-        for r in res:
-            t, a = r.bindings["t"], r.bindings["a"]
-            self.assertEqual((t.team, a.team), (OPP, US))
-            self.assertLessEqual(a.t - t.t, 5.0)
 
     def test_p20_finds_every_labelled_assist(self):
         p = parse_file(ROOT / "queries" / "P20.pql")

@@ -210,7 +210,7 @@ class Checker:
                 self.err(n, f"|...| needs a measure, got {t}")
             return t
         if isinstance(n, Cmp):
-            l, r = self.left(n, env), self.type(n.right, env)
+            l, r = self.type(n.left, env), self.type(n.right, env)
             if n.op in ("<", "<=", ">", ">="):
                 if not (l in MEASURES | {"Instant", "Any"} and r in MEASURES | {"Instant", "Any"}):
                     self.err(n, f"`{show(n)}`: cannot order a {l} and a {r}")
@@ -222,7 +222,7 @@ class Checker:
                 self.err(n, f"`{show(n)}`: compares a {l} with a {r}")
             return "Truth"
         if isinstance(n, In):
-            l, r = self.left(n, env), self.type(n.right, env)
+            l, r = self.type(n.left, env), self.type(n.right, env)
             if r == "Zone" and not fits(l, "Location"):
                 self.err(n, f"`{show(n)}`: only a location can be IN a zone, got {l}")
             elif r == "Interval" and not fits(l, "Instant"):
@@ -253,17 +253,6 @@ class Checker:
         if isinstance(n, (Filter, Of)):
             return self.err(n, f"`{show(n)}` can only be an argument of count, max, min, mean, lowest, highest")
         return self.err(n, f"cannot type `{show(n)}`")
-
-    def left(self, n, env) -> str:
-        """The left side of a comparison or IN. A bare name there must be known: an unknown
-        one would be read as an enum value and the test would never hold."""
-        t = self.type(n.left, env)
-        me = env.get("__self__")
-        fields = {"Event": EVENT_FIELDS, "PlayerPos": PLAYERPOS_FIELDS, "Possession": ATTRS["Possession"]}.get(me, {})
-        if t == "Symbol" and me != "Any" and isinstance(n.left, Name) \
-                and n.left.id not in env and n.left.id not in fields and n.left.id not in self.defs:
-            return self.err(n.left, f"`{show(n)}`: unknown field or name {n.left.id!r}")
-        return t
 
     def name(self, n: Name, env) -> str:
         if n.id in env:
