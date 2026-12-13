@@ -1191,4 +1191,4 @@ Template:
 - **Why / forced by:** (a) P03 took only the first carry, P08's `ALL` held over an empty list and P11 counted no passes. (b) An unknown match hid a later true one. (c) One unseen event made the whole match unknown. (d) Nothing is played outside a period. (e) The text and the interpreter disagreed.
 - **Rejected:** longest list that satisfies `WHERE` (still ignores later events that break it); reporting both the unknown and the true match (one play twice).
 - **Cost:** a streaming run may replace an unknown match with a true one (4.7).
-- **Status:** proposed by Kevin, to be approved by Kieran.
+- **Status:** proposed by Kevin; confirmed by Kieran in session; rest of the team not yet confirmed.
