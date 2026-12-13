@@ -548,7 +548,7 @@ The interval rows only give signatures. Their meaning is in 1.10, and spellings 
 
 ### 2.6 Helpers and states (D-037)
 
-- `DEFINE name(args) AS expression` names an expression. Its type is the expression's type. Each argument has a declared type, and a call with the wrong type is rejected (D-045). A definition cannot use itself, directly or through another.
+- `DEFINE name(args) AS expression` names an expression. Its type is the expression's type. Arguments are written without types. Each call is checked by typing the body with the types of that call's arguments, and a call that does not fit is rejected (D-045). A definition cannot use itself, directly or through another.
 - A condition evaluated frame by frame over time gives a `List<Interval>`, definite and possible (1.10).
 
 ### 2.7 Rejected, with the reason
@@ -656,9 +656,7 @@ Rules for reading it:
 - **Units (D-035).** A measure carries its unit, as in 2.2. Counts and ratios are plain numbers.
 
 **Still open in 3:**
-- D-045 says each `DEFINE` argument has a declared type, but there is no way to write one here and no query does.
 - 1.9 lets an author define a zone, but there is no syntax for it. `queries/lib/zones.pql` uses `ZONE`, so it does not parse; no query includes it.
-- The name `low_block` is defined differently in P05 and P21. They are never loaded together.
 
 ## 4. Semantics **[PROPOSED by Kieran, to be approved]**
 
@@ -1016,11 +1014,11 @@ Template:
 - **Rejected:** angles from 0deg to 360deg (350deg versus 10deg looks far apart).
 - **Status:** proposed by Kevin in type system review. Open to team changes.
 
-### D-045: Arguments of a `DEFINE` have declared types (2.6)
-- **Decision:** each argument is written with a type, and a call with another type is rejected.
-- **Why / forced by:** D-035 catches unit mistakes; a helper with untyped arguments would let them back in.
-- **Rejected:** types inferred from the body (errors point at the body, not the call).
-- **Status:** proposed by Kevin in type system review. Open to team changes. Spelling is for section 3.
+### D-045: Arguments of a `DEFINE` are checked at each call, not declared (2.6)
+- **Decision:** arguments are written as names only. Each call is checked by typing the body with the types of that call's arguments; a call that does not fit is rejected, and the error is reported at the call.
+- **Why / forced by:** D-035 catches unit mistakes, so helpers must still be checked. No query writes a type, and 3.2 has no syntax for one.
+- **Rejected:** declared types (the earlier decision: more to write, and every definition would change); no check at all.
+- **Status:** changed by Kevin; to be approved by Kieran. The checker does not do this yet: it treats every argument as fitting anything.
 
 ### D-046: Syntax follows the corpus and the semantics, not English sentence shape (3)
 - **Decision:** section 3 is split into 3.1 abstract syntax (the constructs) and 3.2 concrete syntax (how they are typed). Section 4 gives meaning to 3.1 only.

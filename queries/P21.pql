@@ -28,11 +28,11 @@ DEFINE line_height(R, t) AS
   mean(x OF players(R, t) WHERE NOT keeper AND x <= lowest(4, x OF players(R, t) WHERE NOT keeper));
 
 DEFINE high_line(R) AS STATE line_height(R, t) >= -17.5m AND has_ball(OPP) FOR >= 30s BRIDGE 15s;
-DEFINE low_block(R) AS STATE line_height(R, t) <= -27.5m AND has_ball(OPP) FOR >= 30s BRIDGE 15s;
+DEFINE mid_low_block(R) AS STATE line_height(R, t) <= -27.5m AND has_ball(OPP) FOR >= 30s BRIDGE 15s;
 
 PATTERN drop_when_leading_late ON match M:
   h : high_line(US);
-  l : low_block(US)
+  l : mid_low_block(US)
   WHERE h.start.period = 2 AND h.start.clock >= 35min
     AND l.start >= h.end AND l.start - h.end <= 3min
     AND score(US, h.start) > score(OPP, h.start)
