@@ -1,0 +1,31 @@
+-- P26 in-to-out movement (rough draft; syntax not final)
+--
+-- Source: "This occurs when a player makes a movement from inside the
+-- opposition team shape to outside the opposition team shape so as to receive
+-- the ball between the first and final opposition team unit."
+-- (FIFA Football Language, Movement to receive: In to out)
+--
+-- Choices (placeholders, as P25):
+--   * movement = our player moving at >= 3 m/s for at least 1 s
+--   * the player is inside their shape at the start of the movement and
+--     outside it at the end (shape and units: lib/units.pql)
+--   * the receipt is by that player, no more than 1 s after the movement ends,
+--     and between the first and final unit lines
+--   * "so as to" is intent, so only the movement and the receipt are matched
+--
+-- Needs from the language: a named STATE, a state change across the edge of a
+-- region (start and end both tested), an instant between two moving lines.
+
+INCLUDE lib/units.pql;   -- first_line(t), final_line(t), in_shape(pt, t)
+
+DEFINE moving(p) AS STATE speed(p) >= 3 m/s FOR >= 1s;
+
+PATTERN in_to_out_movement ON match M:
+  p : player(team = US);
+  m : moving(p);
+  r : receipt(team = US, player = p)
+  WHERE m.end <= r.t AND r.t - m.end <= 1s
+    AND in_shape(position(p, m.start), m.start)
+    AND NOT in_shape(position(p, m.end), m.end)
+    AND r.location.x >= first_line(r.t) AND r.location.x <= final_line(r.t)
+  RETURN clip(m.start - 1s, r.t + 2s);

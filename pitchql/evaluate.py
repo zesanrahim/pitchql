@@ -151,6 +151,29 @@ def zone(name: str, role: str = US, L: float = 2 * HALF_X, W: float = 2 * HALF_Y
     return Zone(f"{name}@OPP", lambda p: f((-p[0], -p[1]), L, W))   # 1.9: mirrored in x and y
 
 
+def zone_value(n, p):
+    """A value inside a ZONE condition at point p (the checker limits what can appear)."""
+    if isinstance(n, Num):
+        return n.value
+    if isinstance(n, Name):
+        return p[0 if n.id == "x" else 1]
+    if isinstance(n, Abs):
+        return abs(zone_value(n.expr, p))
+    if isinstance(n, Call):                        # abs(...)
+        return abs(zone_value(n.args[0], p))
+    a, b = zone_value(n.left, p), zone_value(n.right, p)
+    return a + b if n.op == "+" else a - b if n.op == "-" else a * b if n.op == "*" else a / b
+
+
+def zone_holds(n, p) -> bool:
+    if isinstance(n, And):
+        return zone_holds(n.left, p) and zone_holds(n.right, p)
+    if isinstance(n, Or):
+        return zone_holds(n.left, p) or zone_holds(n.right, p)
+    a, b = zone_value(n.left, p), zone_value(n.right, p)
+    return a <= b if n.op == "<=" else a >= b
+
+
 def is_regain(e: Event) -> bool:
     """Same as `regain` in queries/lib/events.pql (checked by a test)."""
     return e.outcome == "succeeded" and (
@@ -171,9 +194,19 @@ class Context:
         self.clock = [(e.period, e.t) for e in self.ev]
         self.idx = {e.id: i for i, e in enumerate(self.ev)}
         self.defs: Dict[str, Define] = {d.name: d for d in prog.defines}
+        self.zones = {z.name: z.cond for z in prog.zones}
         self.period_end = {p.n: p.end for p in m.periods}
         self._samples: Dict[Any, List[Tuple[float, float]]] = {}
         self._build_possessions()
+
+    def zone(self, name: str, role: str = US) -> Zone:
+        """A built-in zone, or one the author defined (fixed metres, US view; 1.9)."""
+        if name not in self.zones:
+            return zone(name, role)
+        cond = self.zones[name]
+        if role == US:
+            return Zone(name, lambda p: zone_holds(cond, p))
+        return Zone(f"{name}@OPP", lambda p: zone_holds(cond, (-p[0], -p[1])))
 
     # 1.8 possession
     def _build_possessions(self):
@@ -212,14 +245,14 @@ class Context:
     def samples(self, frame: Optional[Frame]) -> List[Tuple[float, float]]:
         key = id(frame) if frame is not None and frame.seen else None
         if key not in self._samples:
-            pts = []
+            pts, rest = [], []
             n_x, n_y = int(2 * HALF_X / STEP), int(2 * HALF_Y / STEP)
             for i in range(n_x + 1):
                 for j in range(n_y + 1):
                     p = (-HALF_X + i * STEP, -HALF_Y + j * STEP)
                     if key is None or not inside(frame.seen, p):
-                        pts.append(p)
-            self._samples[key] = pts
+                        (pts if i % 4 == 0 and j % 4 == 0 else rest).append(p)
+            self._samples[key] = pts + rest      # a coarse spread first, so a count can stop early
         return self._samples[key]
 
     def sample_bounds(self, frame, axis):
@@ -256,6 +289,7 @@ class Context:
 
 class Evaluator:
     def __init__(self, ctx: Context):
+        self._counts = {}
         self.ctx = ctx
         self.memo: Dict[Tuple, Any] = {}
 
@@ -272,7 +306,7 @@ class Evaluator:
         return Q(n.value, n.unit)
 
     def e_ZoneRef(self, n: ZoneRef, env):
-        return zone(n.name, n.role)
+        return self.ctx.zone(n.name, n.role)
 
     def e_SetLit(self, n: SetLit, env):
         return [self.ev(x, env) for x in n.items]
@@ -301,8 +335,8 @@ class Evaluator:
             return f.ball if f is not None else UNKNOWN
         if n.id in ("US", "OPP"):
             return n.id
-        if n.id in LIB_ZONES:
-            return zone(n.id)
+        if n.id in LIB_ZONES or n.id in self.ctx.zones:
+            return self.ctx.zone(n.id)
         if n.id in self.ctx.defs:
             return self.call_def(self.ctx.defs[n.id], [], env)
         return n.id    # an enumeration value (open_play, succeeded, Pressure, ...)
@@ -443,6 +477,9 @@ class Evaluator:
         acc = n.kind == "ALL"
         for x in s:
             r = self.truth(n.cond, {**env, n.var: x})
+            if hasattr(s, "member"):      # a possible member counts only as possible
+                m = s.member(x)
+                r = t_and(m, r) if n.kind == "EXISTS" else t_or(t_not(m), r)
             acc = t_and(acc, r) if n.kind == "ALL" else t_or(acc, r)
             if (acc is False and n.kind == "ALL") or (acc is True and n.kind == "EXISTS"):
                 break
@@ -477,7 +514,12 @@ class Evaluator:
             raise NeedsTracking(f"{f}() needs 25 Hz tracking")
         if f == "count":
             return self.count_arg(n.args[0], env)
-        if f in ("max", "min", "mean", "lowest", "highest"):
+        if f in ("lowest_line", "highest_line"):          # D-062
+            k = int(self.ev(n.args[0], env).v)
+            gap = self.ev(n.args[1], env).v
+            minn = int(self.ev(n.args[2], env).v)
+            return self.aggregate(f, k, n.args[3], env, (gap, minn))
+        if f in ("max", "min", "mean", "sum", "lowest", "highest"):
             k = None
             args = n.args
             if f in ("lowest", "highest"):
@@ -592,7 +634,8 @@ class Evaluator:
             s = self.set_of(n.set, env)
             if isinstance(s, PS):
                 return PS(**{**s.__dict__, "conds": s.conds + [(n.cond, env)]})
-            return ("list", s, [(n.cond, env)])
+            _, items, conds = s
+            return ("list", items, conds + [(n.cond, env)])
         s = self.ev(n, env)
         if isinstance(s, list):
             return ("list", s, [])
@@ -631,12 +674,27 @@ class Evaluator:
                 yield n, (PlayerPos(s.role, p, None, False, kp) for p in pts)
 
     def count(self, s: PS):
+        """Cached: the same count for the same event comes up again for every list that contains it."""
+        try:
+            key = (id(s.frame), s.role, s.unseen_outfield, s.unseen_keeper, tuple(
+                (id(c), tuple((v, stable_key(cenv[v])) for v in sorted(names_in(c)) if v in cenv))
+                for c, cenv in s.conds))
+            hash(key)
+        except TypeError:
+            return self._count(s)
+        c = self._counts
+        if key not in c:
+            c[key] = self._count(s)
+        return c[key]
+
+    def _count(self, s: PS):
         lo = hi = 0
         for p in s.listed:
             r = self.member(s, p)
             lo += r is True
             hi += r is not False
-        for n, samples in self.unseen_classes(s, one_point=self.pos_free(s)):
+        pos_free = self.pos_free(s)
+        for n, samples in self.unseen_classes(s, one_point=pos_free):
             can_in, can_out = False, False
             for p in samples:
                 r = self.member(s, p)
@@ -657,14 +715,14 @@ class Evaluator:
         _, items, conds = s
         lo = hi = 0
         for x in items:
-            r = True
+            r = items.member(x) if hasattr(items, "maybe") else True
             for c, cenv in conds:
                 r = t_and(r, self.truth(c, {**cenv, "__self__": x}))
             lo += r is True
             hi += r is not False
         return Q(lo, "") if lo == hi else Rng(lo, hi, "")
 
-    def aggregate(self, f, k, of: Of, env):
+    def aggregate(self, f, k, of: Of, env, line_opts=None):
         s = self.set_of(of.set, env)
         if s is None or s is UNKNOWN:
             return s
@@ -694,7 +752,13 @@ class Evaluator:
                     continue
                 (sure if r is True else maybe).append(v)
             fast = self.pos_free(s) and isinstance(of.measure, Name) and of.measure.id in ("x", "y")
+            axis = isinstance(of.measure, Name) and of.measure.id in ("x", "y")
             for n, samples in self.unseen_classes(s, one_point=fast):
+                if axis and not fast:      # no grid: a hidden player may or may not count, anywhere
+                    a, b = self.ctx.sample_bounds(s.frame, of.measure.id)
+                    unit = "m"
+                    classes.append((0, n, a, b))
+                    continue
                 if fast:   # same membership everywhere; the measure's extremes are the sample bounds
                     p0 = next(iter(samples), None)
                     if p0 is None:
@@ -719,7 +783,7 @@ class Evaluator:
         else:
             _, items, conds = s
             for x in items:
-                r = True
+                r = items.member(x) if hasattr(items, "maybe") else True
                 for c, cenv in conds:
                     r = t_and(r, self.truth(c, {**cenv, "__self__": x}))
                 if r is False:
@@ -731,6 +795,8 @@ class Evaluator:
             return UNKNOWN
 
         def stat(vals):
+            if f == "sum" and not vals:
+                return 0            # D-063: an empty total is 0
             if not vals or (k is not None and len(vals) < k):
                 return None
             if f == "max":
@@ -739,6 +805,23 @@ class Evaluator:
                 return min(vals)
             if f == "mean":
                 return sum(vals) / len(vals)
+            if f == "sum":
+                return sum(vals)
+            if f in ("lowest_line", "highest_line"):
+                gap, minn = line_opts
+                vs = sorted(vals)
+                lines, cur = [], [vs[0]]
+                for a, b in zip(vs, vs[1:]):          # chain values whose gaps are under `gap`
+                    if b - a < gap:
+                        cur.append(b)
+                    else:
+                        lines.append(cur)
+                        cur = [b]
+                lines.append(cur)
+                means = [sum(c) / len(c) for c in lines if len(c) >= minn]
+                if len(means) < k:
+                    return None
+                return means[k - 1] if f == "lowest_line" else means[-k]
             vs = sorted(vals)
             return vs[k - 1] if f == "lowest" else vs[-k]
 
@@ -770,6 +853,16 @@ def memo_key(a):
     if isinstance(a, Zone):
         return ("Z", a.name)
     return ("O", id(a))
+
+
+def stable_key(a):
+    """Like memo_key, but never the address of a short-lived object (it can be reused)."""
+    if isinstance(a, list):
+        return ("L",) + tuple(stable_key(x) for x in a)
+    k = memo_key(a)
+    if isinstance(k, tuple) and k[:1] == ("O",):
+        raise TypeError("not cacheable")        # count() then computes without the cache
+    return k
 
 
 def mul_unit(op, u1, u2):
@@ -870,11 +963,34 @@ def names_in(n, acc=None) -> set:
     return acc
 
 
+class Matched(list):
+    """The events of a repeated step; `maybe` holds those whose test is unknown (4.2)."""
+    def __init__(self, items=()):
+        super().__init__(items)
+        self.maybe = set()
+
+    def member(self, x):
+        return UNKNOWN if id(x) in self.maybe else True
+
+
+def reads_uncertain_end(node, env) -> bool:
+    """True if `node` reads .first or .last of a list whose first or last event is only possibly in it."""
+    if isinstance(node, list):
+        return any(reads_uncertain_end(x, env) for x in node)
+    if not hasattr(node, "__dataclass_fields__"):
+        return False
+    if isinstance(node, Attr) and node.name in ("first", "last") and isinstance(node.obj, Name):
+        v = env.get(node.obj.id)
+        if isinstance(v, Matched) and v and v.member(v[0 if node.name == "first" else -1]) is UNKNOWN:
+            return True
+    return any(reads_uncertain_end(getattr(node, k), env) for k in node.__dataclass_fields__)
+
+
 class PatternRun:
     def __init__(self, ctx: Context, pat: Pattern, side=None):
         self.ctx, self.p, self.E = ctx, pat, Evaluator(ctx)
         self.side = side
-        self.base_env = {pat.sides[0]: zone(side)} if pat.sides else {}
+        self.base_env = {pat.sides[0]: ctx.zone(side)} if pat.sides else {}
         steps = pat.steps
         self.names = [s.name for s in steps]
         for s in steps:
@@ -913,8 +1029,10 @@ class PatternRun:
             has_lower = s.after is not None or i > 0
             has_upper = s.before is not None or self.next_default(i) is not None
             self.kind[s.name] = ("first" if not has_lower else "last" if not has_upper else "derived")
+            if self.kind[s.name] == "last" and pat.within_possession:
+                self.kind[s.name] = "possession"
             if self.kind[s.name] == "first" and not has_upper:
-                raise EvalErr(f"{s.name}: a pattern of one repeated step is not supported yet")
+                raise EvalErr(f"{s.name}: a repeated first step needs something to end it (D-069)")
         self.where = [(c, names_in(c) & stepnames) for c in conjuncts(pat.where)]
         self.results: List[MatchResult] = []
 
@@ -969,9 +1087,12 @@ class PatternRun:
             if b2 is None or len(b2) < len(steps):
                 return
             for c, deps in self.where:
-                truth2 = t_and(truth2, self.E.truth(c, {**self.base_env, **b2}))
+                truth2 = t_and(truth2, self.where_truth(c, b2))
                 if truth2 is False:
                     return
+            for st in steps:     # an AFTER / BEFORE read from an uncertain end of a list
+                if reads_uncertain_end([st.after, st.before], b2):
+                    truth2 = t_and(truth2, UNKNOWN)
             for st in steps:     # step tests naming later steps (checked now that all are bound)
                 if not st.repeated:
                     for c in self.dep_test[st.name]:
@@ -984,7 +1105,7 @@ class PatternRun:
             return
         s = steps[i]
         kind = self.kind[s.name]
-        if kind == "derived":
+        if kind in ("derived", "possession"):
             self.bind(i + 1, b, firsts, truth, period, poss)
             return
         lo = self.lower(i, b) if kind != "first" else None
@@ -1032,6 +1153,9 @@ class PatternRun:
                         continue
                     lo_key, lo_incl = firsts[s.name].key, True
                 else:
+                    if kind == "possession" and (poss is None or (
+                            s.after is None and not set(self.names[:i]) <= set(b))):
+                        continue
                     lo_key, lo_incl = self.lower(i, b), False
                     if lo_key is None and (s.after is not None or i > 0):
                         continue
@@ -1039,6 +1163,8 @@ class PatternRun:
                     if s.name + "#last" not in firsts:
                         continue
                     hi_key, hi_incl = firsts[s.name + "#last"].key, True
+                elif kind == "possession":
+                    hi_key, hi_incl = self.ctx.keys[self.ctx.poss[poss].end_idx - 1], True
                 else:
                     hi_key, hi_incl = self.upper(i, b), False
                     if hi_key is None:
@@ -1046,7 +1172,7 @@ class PatternRun:
                 keys = self.ckeys[s.name]
                 a = bisect.bisect_left(keys, lo_key) if lo_incl else bisect.bisect_right(keys, lo_key)
                 z = bisect.bisect_right(keys, hi_key) if hi_incl else bisect.bisect_left(keys, hi_key)
-                members = []
+                members = Matched()
                 for key, idx, r in self.cands[s.name][a:z]:
                     e = self.ctx.ev[idx]
                     if period is not None and e.period != period:
@@ -1054,23 +1180,29 @@ class PatternRun:
                     if self.p.within_possession and poss is not None and self.ctx.poss_of[idx] != poss:
                         return None, False
                     for c in self.dep_test[s.name]:
-                        r = t_and(r, self.E.truth(c, {**self.base_env, **b, "__self__": e}))
-                    if r is True:
-                        members.append(e)
-                    elif r is UNKNOWN:
-                        members.append(e)
-                        truth = t_and(truth, UNKNOWN)     # it may not belong (docs/interpreter.md)
+                        r = t_and(r, self.where_truth(c, {**b, "__self__": e}))
+                    if r is False:
+                        continue
+                    members.append(e)
+                    if r is UNKNOWN:
+                        members.maybe.add(id(e))
                 if len(members) < s.min:
                     return None, False
+                if len(members) - len(members.maybe) < s.min:
+                    truth = t_and(truth, UNKNOWN)
                 b[s.name] = members
                 changed = True
         return b, truth
+
+    def where_truth(self, c, b):
+        env = {**self.base_env, **b}
+        return UNKNOWN if reads_uncertain_end(c, env) else self.E.truth(c, env)
 
     def check_where(self, b, truth):
         have = set(b)
         for c, deps in self.where:
             if deps and deps <= have:
-                truth = t_and(truth, self.E.truth(c, {**self.base_env, **b}))
+                truth = t_and(truth, self.where_truth(c, b))
                 if truth is False:
                     return False
         return truth
@@ -1107,7 +1239,7 @@ class PatternRun:
 
     def select(self) -> List[MatchResult]:
         """D-033: one match per ending event (true before unknown, then earliest start, then
-        lowest seq per step), then one per start event (earliest ending event)."""
+        lowest seq per step), then one per start event (true first, then earliest ending event)."""
         def rank(m: MatchResult):
             seqs = []
             for n in self.names:
@@ -1122,7 +1254,8 @@ class PatternRun:
         by_start: Dict[Tuple, MatchResult] = {}
         for m in best.values():
             k = m.start
-            if k not in by_start or m.end_event.key < by_start[k].end_event.key:
+            old = by_start.get(k)
+            if old is None or (m.truth is not True, m.end_event.key) < (old.truth is not True, old.end_event.key):
                 by_start[k] = m
         return sorted(by_start.values(), key=lambda m: m.start)
 

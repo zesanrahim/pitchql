@@ -28,7 +28,7 @@ DEFINE narrow_shape(R) AS STATE width(R, t) <= 40m AND has_ball(OPP) FOR >= 3s;
 PATTERN horizontal_compactness ON match M:
   w : wide_shape(US);
   n : narrow_shape(US)
-  WHERE n.start - w.end <= 10s
+  WHERE n.start >= w.end AND n.start - w.end <= 10s
     AND max(y OF players(US, n.start) WHERE NOT keeper) < max(y OF players(US, w.end) WHERE NOT keeper)
     AND min(y OF players(US, n.start) WHERE NOT keeper) > min(y OF players(US, w.end) WHERE NOT keeper)
   RETURN clip(w.end - 3s, n.end + 2s);

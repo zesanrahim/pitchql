@@ -13,15 +13,16 @@
 --   * "line of two": two players whose x differ by at most 4 m
 --   * "stagger": the two lines are 5 to 15 m apart in x (x only; a lateral
 --     stagger is not covered)
---   * written with lowest(n, x OF ...) as in P21. The back line is the 2 lowest
---     x values, the front line is the next 2. Ties between the 2nd and 3rd
---     deepest are not handled
+--   * written with lowest(n, x OF ...) as in P21, where it is the n-th lowest x.
+--     v1..v4 are the 4 deepest x values: the back line is v1 and v2, the front
+--     line is v3 and v4. Ties are fine (equal x values count separately)
 --   * 360 frames have no player ids, so the test is over positions only
 --   * unseen players: if a deep player may be outside the visible area, the
 --     shape is unknown, not false (rule 1.5)
---   * repeats: a frame only matches if the previous controlling event by us
---     did not already match, so one steady shape gives one match, not one per
---     event. A 360 frame is one instant, so duration cannot be required
+--   * repeats: NOT handled. 3.2 cannot say "the previous controlling event by
+--     us" (prev(e) takes no filter), so a steady shape gives one match per
+--     controlling event, not one per shape. A 360 frame is one instant, so
+--     duration cannot be required. Collapse the repeats when scoring
 --   * tolerances are placeholders; review on hand-checked frames
 --   * 360 limit (checked on StatsBomb match 3795506): the area behind the ball
 --     is almost never fully inside the visible area, so a hidden player could
@@ -30,22 +31,22 @@
 --     true. Evaluate it on IDSSE tracking, where every player is visible
 --
 -- Needs from the language: lowest(n, x OF ...), filtering behind the ball,
--- true/false/unknown over a frame, prev(e, ...) (the mirror of P24's next(q),
--- here with a filter).
+-- true/false/unknown over a frame, the built-in controlling(e).
 
-DEFINE behind(e) AS players(US, e.t) WHERE NOT keeper AND x < ball.x;
-DEFINE back2(e)  AS lowest(2, x OF behind(e));
-DEFINE all4(e)   AS lowest(4, x OF behind(e));
-DEFINE third(e)  AS min(x OF behind(e) WHERE x > max(back2(e)));  -- 3rd deepest
-
+-- DEFINE cannot return a set (a PlayerSet), so the "behind the ball" filter is
+-- written out in each line (the same way P21 writes its set).
+DEFINE v1(e) AS lowest(1, x OF players(US, e.t) WHERE NOT keeper AND x < ball(e.t).x);
+DEFINE v2(e) AS lowest(2, x OF players(US, e.t) WHERE NOT keeper AND x < ball(e.t).x);
+DEFINE v3(e) AS lowest(3, x OF players(US, e.t) WHERE NOT keeper AND x < ball(e.t).x);
+DEFINE v4(e) AS lowest(4, x OF players(US, e.t) WHERE NOT keeper AND x < ball(e.t).x);
 DEFINE box_2_2_at(e) AS
-      count(behind(e)) >= 4
-  AND max(back2(e)) - min(back2(e)) <= 4m                         -- back line of two
-  AND max(all4(e)) - third(e) <= 4m                               -- front line of two
-  AND (third(e) + max(all4(e))) / 2 - mean(back2(e)) BETWEEN 5m AND 15m;  -- stagger
+      count(players(US, e.t) WHERE NOT keeper AND x < ball(e.t).x) >= 4
+  AND v2(e) - v1(e) <= 4m                                          -- back line of two
+  AND v4(e) - v3(e) <= 4m                                          -- front line of two
+  AND (v3(e) + v4(e)) / 2 - (v1(e) + v2(e)) / 2 >= 5m              -- stagger, lower bound
+  AND (v3(e) + v4(e)) / 2 - (v1(e) + v2(e)) / 2 <= 15m;            -- stagger, upper bound
 
 PATTERN box_2_2 ON match M:
-  e : event(team = US, type IN ControllingEvents)
-  WHERE box_2_2_at(e)
-    AND NOT box_2_2_at(prev(e, team = US, type IN ControllingEvents))
+  e : event(team = US)
+  WHERE controlling(e) AND box_2_2_at(e)
   RETURN instant(e.t);

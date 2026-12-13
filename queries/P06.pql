@@ -4,21 +4,19 @@
 --
 -- Choices:
 --   * starts at our corner kick
---   * returns every event after it, by either team, until the passage ends
---   * ends when the opponent takes possession (1.8) or play restarts (throw-in,
---     free kick, goal kick, kick-off, penalty or a new corner), or at the end of
---     the period
+--   * returns the stretch from the corner to the end of that possession (1.8):
+--     the clip holds every event in it, by either team. The possession ends when
+--     the opponent takes it or at the end of the period
+--   * limitation: a throw-in, free kick or new corner by us inside the same
+--     possession does NOT end it (D-005, dead-ball stops do not end a possession)
 --   * chosen to match StatsBomb's "From Corner" label, which appears to cover
 --     the whole possession (inferred from one match; the spec does not say)
 --
 -- Variant: also ending when the ball leaves our attacking third gives a
 -- stricter "attack from a corner".
 --
--- Needs from the language: restart type, "until" the first of several things,
--- returning every event in a span.
+-- Needs from the language: restart type, the end of a possession, a clip result.
 
 PATTERN possession_from_corner ON match M:
-  c : event(team = US, restart = Corner);
-  e : event()* AFTER c
-        UNTIL turnover(from = US) OR event(restart != open_play)
-  RETURN c, e;
+  c : event(team = US, restart = corner)
+  RETURN clip(c.t, possession(c).end);

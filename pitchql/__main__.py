@@ -20,6 +20,8 @@ def load(path, includes) -> Program:
         lib = parse_file(inc)
         have = {d.name for d in prog.defines}
         prog.defines = [d for d in lib.defines if d.name not in have] + prog.defines
+        have = {z.name for z in prog.zones}
+        prog.zones = [z for z in lib.zones if z.name not in have] + prog.zones
     return prog
 
 
