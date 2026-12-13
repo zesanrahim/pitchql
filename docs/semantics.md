@@ -1166,7 +1166,7 @@ Template:
 - **Why:** between them they show the three ways events meet state: a state inside a possession (P14), states in sequence with no event (P22), and a state followed by an event (P25). Tracking patterns have no labels to score against, so each is checked by hand on a sampled match.
 - **Rejected:** running all ten (no time, and no extra evidence); only one run pattern (shows nothing about team shape or lines).
 - **Cost to know about:** the interpreter does not run possession steps (P14) or tracking at all yet. That work is Zesan's (interpreter) and Bashir's (loaders) on Dec 13-14.
-- **Status:** confirmed by Kieran in session; team not yet confirmed.
+- **Status:** the choice of tests is confirmed by Kieran in session and by Kevin; rest of the team not yet confirmed.
 
 ### D-066: Baselines: six patterns written in full, the rest argued in a table
 - **Decision:** P01, P03, P05, P09, P13 and P27 are written in pandas, MATCH_RECOGNIZE and FlinkCEP, with lines and tokens counted against the PitchQL query. For the other 26 patterns a table says, for each baseline, whether it can express the pattern and which construct decides it.
