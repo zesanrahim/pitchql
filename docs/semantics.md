@@ -12,7 +12,7 @@ Plain-English rules first, symbols later. One decision per entry: what, why (and
 - [~] Which clock do time windows use: game clock (see 1.7). [PROPOSED by Kieran, to be approved]
 - [~] Negation over intervals and repetition: negation is asked over a window; repetition takes every qualifying event (see 4.2, 4.4). [PROPOSED by Kieran, to be approved]
 - [~] Players outside the 360 `visible_area`: try every placement of the unseen players (see 1.5). [PROPOSED, to be approved] Reviewer asks about lower and upper bounds: see `docs/feedback.md` item 1
-- [~] Press-trap: "ahead of the ball" is measured at the regain (see `queries/P01.pql`). [PROPOSED by Kieran, to be approved]
+- [~] Press-trap: "ahead of the ball" is measured at the regain (see `queries/P01.pql`). [PROPOSED by Kieran, confirmed by Kevin; team not yet confirmed]
 - [~] Press-trap: "regain" is a recovery, interception or won tackle; no established control needed (see `queries/P01.pql`). [PROPOSED by Kieran, to be approved]
 
 ## 1. Data model
@@ -193,7 +193,7 @@ An **event** is one recorded thing in the match data (a pass, a tackle, a shot).
 
 **Source loading notes:** IDSSE events include 108 `Delete` events that retract earlier events; apply them at load (D-007). IDSSE goals come from `ShotAtGoal/SuccessfulShot` (own goals still to check) (D-006).
 
-### 1.5 Frame **[PROPOSED, to be approved]**
+### 1.5 Frame **[confirmed by Kevin, including the items tagged proposed below; team not yet confirmed]**
 
 A **frame** is a snapshot of where the players and the ball are at one instant. There are two kinds: a **360 freeze frame** (StatsBomb: one per event, shows only part of the pitch) and a **tracking frame** (IDSSE or Metrica: 25 Hz, whole pitch). Both have one shape, so a condition such as "three of our players ahead of the ball" (P01) is written once and runs on either.
 
@@ -398,7 +398,7 @@ possession : Event -> Possession      -- the possession the event falls in (even
 - If the first controlling event's `restart` is unknown (D-022), the turnover is unknown, not false.
 - P23's "loses the ball" is read the same way, so the ball going out of play is not a loss. If the team wants that included, it needs a second named test (`change_of_holder`), which this decision leaves available but does not use. "Regain" in the press-trap (any touch or established control) is a separate open question and is not decided here. A frame's holder is the holder at the latest event at or before the frame time, using the event-to-frame rule in 1.7.
 
-### 1.9 Zone **[PROPOSED, to be approved]**
+### 1.9 Zone **[confirmed by Kevin, including the items tagged proposed below; team not yet confirmed]**
 
 A **zone** is a named region of the canonical pitch (1.6). `zone(loc) IN Z` tests whether a point is inside it.
 
@@ -421,7 +421,7 @@ Zone   = { name : string, region : Region }
 
 Zones are closed (the boundary belongs to the zone) and may overlap. A zone is a `Region`, so the visible-area rule (1.5) can test whether it lies inside `seen`. A point whose position is unknown follows 1.5.
 
-### 1.10 Interval **[PROPOSED, to be approved]**
+### 1.10 Interval **[confirmed by Kevin, including the items tagged proposed below; team not yet confirmed]**
 
 An **interval** is a stretch of game-clock time inside one period.
 
@@ -901,26 +901,26 @@ Template:
 - **Decision:** both kinds share `kind`, `time`, `ball`, `seen` and `players`. 360 frames have `seen` = `visible_area`, tracking frames have the whole pitch.
 - **Why / forced by:** P01 ("three players ahead of the ball") must run on either source.
 - **Rejected:** two separate frame types (every pattern would be written twice).
-- **Status:** proposed, to be approved.
+- **Status:** confirmed by Kevin; team not yet confirmed.
 
 ### D-024: A frame is one instant; time-based state is built from frame sequences (1.5)
 - **Decision:** frames hold positions only. Velocity, runs and compactness collapsing are defined over sequences of frames in sections 2 and 4.
 - **Why:** the program document needs interval-valued state; frames already form the sequence.
 - **Rejected:** storing intervals or velocities in the frame.
-- **Status:** proposed, to be approved.
+- **Status:** confirmed by Kevin; team not yet confirmed.
 
 ### D-025: Speed and acceleration are computed from positions (1.5)
 - **Decision:** the language computes `speed` itself, the same on IDSSE and Metrica. IDSSE's per-frame values are optional extras used only for checking.
 - **Why:** one meaning across sources. IDSSE's own values give a sanity check on our arithmetic, but they come from the same positions, so they are not independent evidence. [PROPOSED review edit]
 - **Rejected:** using the provider's values in the language.
 - **Open:** the time step used for the difference (section 2).
-- **Status:** proposed, to be approved.
+- **Status:** confirmed by Kevin; team not yet confirmed.
 
 ### D-026: 360 frames inherit their event's time and ball position (1.5)
 - **Decision:** a freeze frame takes the time of its event (1.7). The ball is put at the event's `location` only for events where the actor touches the ball; for other types (pressure, block, foul, dribbled past) the ball is unknown. [PROPOSED review edit]
 - **Why:** the freeze frame has neither time nor ball, and a pressure's location is the presser, not the ball.
 - **Consequence:** an approximation for "ahead of the ball" patterns on StatsBomb (P01).
-- **Status:** proposed, to be approved. Ball entry to verify when `data/` is restored.
+- **Status:** confirmed by Kevin; team not yet confirmed. Ball entry to verify when `data/` is restored.
 
 ### D-027: Unseen players: a condition is true, false or unknown by trying every placement (1.5)
 - **Decision:** the unseen players of a team are those on the pitch (1.3) but not listed in the frame. A condition is true if it holds for every way of placing them outside `seen`, false if for none, and unknown otherwise. Conditions combine with three-valued AND, OR and NOT. Counts and order measures are computed as a lowest and highest possible value. A missing frame means `seen` is empty.
@@ -949,14 +949,14 @@ Template:
 - **Decision:** a zone is written `Name@R` (`@US` default). `@OPP` mirrors x and y. The library has thirds, halves and lateral thirds with placeholder numbers, and the author can define polygons.
 - **Why / forced by:** P01 (`LeftBuildupThird` on an opponent pass), P03, P11, P12, P16, P22.
 - **Rejected:** names fixed to the `US` view; a view chosen silently from the event's team.
-- **Status:** proposed, to be approved. Numbers to review.
+- **Status:** confirmed by Kevin; team not yet confirmed. Numbers to review.
 
 ### D-031: An interval is a half-open stretch inside one period; state gives definite and possible intervals (1.10)
 - **Decision:** `Interval = (period, start, end)`, half-open `[start, end)` [PROPOSED review edit]. A condition evaluated per frame gives definite intervals (true frames) and possible intervals (true or unknown frames). "Throughout" is true, false or unknown by the frames in it.
 - **Why / forced by:** P05, P08, P14, P28 and the program document's interval semantics.
 - **Rejected:** closed ends. A frame holds over `[t_k, t_k + 0.04 s)` (1.7), so a closed interval drops the last 0.04 s, puts an event between two frames outside a true interval, and makes `meets` fail for consecutive runs.
 - **Open:** negation over intervals, repetition.
-- **Status:** proposed, to be approved.
+- **Status:** confirmed by Kevin; team not yet confirmed.
 
 ### D-032: A PlayerSet is the listed players plus a count of unseen players (1.11)
 - **Decision:** `PlayerSet = { listed, unseen, seen }` (`seen` added in review, so region tests can use 1.5), made by evaluating `players(R, t)` against the frame at `t`. Counts, quantifiers and order operations follow D-027.
