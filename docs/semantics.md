@@ -1043,7 +1043,7 @@ Template:
 - **Decision:** arguments are written as names only. Each call is checked by typing the body with the types of that call's arguments; a call that does not fit is rejected, and the error is reported at the call.
 - **Why / forced by:** D-035 catches unit mistakes, so helpers must still be checked. No query writes a type, and 3.2 has no syntax for one.
 - **Rejected:** declared types (the earlier decision: more to write, and every definition would change); no check at all.
-- **Status:** changed by Kevin; to be approved by Kieran. The checker does not do this yet: it treats every argument as fitting anything.
+- **Status:** changed by Kevin; confirmed by Kieran in session. The checker does not do this yet: it treats every argument as fitting anything (a known limit).
 
 ### D-046: Syntax follows the corpus and the semantics, not English sentence shape (3)
 - **Decision:** section 3 is split into 3.1 abstract syntax (the constructs) and 3.2 concrete syntax (how they are typed). Section 4 gives meaning to 3.1 only.
