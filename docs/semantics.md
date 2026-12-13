@@ -400,7 +400,7 @@ possession : Event -> Possession      -- the possession the event falls in (even
 
 ### 1.9 Zone **[confirmed by Kevin, including the items tagged proposed below; team not yet confirmed]**
 
-A **zone** is a named region of the canonical pitch (1.6). `zone(loc) IN Z` tests whether a point is inside it.
+A **zone** is a named region of the canonical pitch (1.6). `loc IN Z` tests whether a point is inside it.
 
 ```
 Region = a set of points in the canonical pitch
@@ -408,10 +408,10 @@ Zone   = { name : string, region : Region }
 ```
 
 **Names that say left, right, third or attacking depend on whose view is meant (proposed).** A zone is written `Name@R`, with `R` a role (1.2). `@US` is the default. `Name@OPP` is the same region seen from the opponent's side, which is the canonical region mirrored in x and y (1.6).
-- Why: canonical coordinates point toward the goal `US` attacks, so `y > 0` is `US`'s left. P01's `zone(b.loc) IN LeftBuildupThird` applies to an `OPP` pass, so "left" could mean our left or theirs. The author must choose. `LeftBuildupThird@OPP` is x >= L/6 and y <= -W/6 (x >= 17.5 and y <= -11.33 on 105 x 68); `@US` would be the opposite side of the pitch. This is a fourth ambiguity, next to the three in the program document.
+- Why: canonical coordinates point toward the goal `US` attacks, so `y > 0` is `US`'s left. P01's `b.location IN LeftBuildupThird` applies to an `OPP` pass, so "left" could mean our left or theirs. The author must choose. `LeftBuildupThird@OPP` is x >= L/6 and y <= -W/6 (x >= 17.5 and y <= -11.33 on 105 x 68); `@US` would be the opposite side of the pitch. This is a fourth ambiguity, next to the three in the program document.
 - Rejected: names fixed to the canonical view (silently wrong for opponent events); a view picked automatically from the event's team (hides the choice).
 
-**Library of zones (placeholder numbers).** In the `US` view, in canonical metres. [PROPOSED review edit] Boundaries are fractions of the pitch (`L`, `W` from `Match.pitch`), so zones scale with the pitch; the metre values below are for 105 x 68.
+**Library of zones (placeholder numbers).** In the `US` view, in canonical metres. [PROPOSED review edit] Boundaries are fractions of the pitch (`L`, `W` from `Match.pitch`), so zones scale with the pitch; the metre values below are for 105 x 68. The reference interpreter does not read `Match.pitch` yet and always uses 105 x 68, which is also the assumed size for StatsBomb and Metrica.
 - Thirds by x: `DefThird` (x <= -L/6, i.e. -17.5), `MidThird`, `AttThird` (x >= L/6, i.e. 17.5).
 - Halves: `OwnHalf` (x <= 0), `OppHalf` (x >= 0), as in 1.6.
 - Lateral thirds by y: `Left` (y >= W/6, i.e. 11.33), `Centre`, `Right` (y <= -W/6, i.e. -11.33).
