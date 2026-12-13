@@ -1,0 +1,34 @@
+-- P25 in-front movement (rough draft; syntax not final)
+--
+-- Source: "This occurs when a player makes a movement to receive the ball in
+-- front of the opposition's first unit line, which can happen in any third of
+-- the pitch and either inside or outside the opposition team shape."
+-- (FIFA Football Language, Movement to receive: In front)
+--
+-- Choices (FIFA publishes no numbers, so these are placeholders):
+--   * movement = our player moving at >= 3 m/s for at least 1 s
+--   * the movement ends no more than 1 s before the receipt (the corpus note:
+--     FIFA gives no limit)
+--   * first unit = the opposition line nearest our goal (lib/units.pql)
+--   * "in front of": the receipt is closer to our goal than that line
+--   * FIFA's other page says the movement must begin from beyond the first unit,
+--     so the player starts level with or past that line (x >= line at the start)
+--   * any third, inside or outside their shape: no zone or shape test
+--   * runs on IDSSE and Metrica (tracking); receipts on IDSSE are derived from
+--     tracking (D-019)
+--
+-- Needs from the language: a named STATE, interval end against an instant,
+-- a line built from clustered players, frame-wise position of one player.
+
+INCLUDE lib/units.pql;   -- first_line(t)
+
+DEFINE moving(p) AS STATE speed(p) >= 3 m/s FOR >= 1s;
+
+PATTERN in_front_movement ON match M:
+  p : player(team = US);
+  m : moving(p);
+  r : receipt(team = US, player = p)
+  WHERE m.end <= r.t AND r.t - m.end <= 1s
+    AND position(p, m.start).x >= first_line(m.start)
+    AND r.location.x < first_line(r.t)
+  RETURN clip(m.start - 1s, r.t + 2s);

@@ -1,0 +1,35 @@
+-- P31 pushing on (rough draft; syntax not final)
+--
+-- Source: "An out-of-possession winger can then recognise that the ball is
+-- going to be played to the full-back and can anticipate the opportunity to
+-- engage the opponent early before they receive the ball, which is referred to
+-- as 'pushing on'." (FIFA Football Language, Defensive pressure)
+--
+-- Choices:
+--   * a pass by them, then a pressure event by us that starts while that pass
+--     is on its way: after the pass starts and before it ends
+--   * the pressure is on the intended receiver: the presser is within 5 m of
+--     where the pass ends. A pressure's location is the presser's own, not
+--     the ball's (D-014), so this stands in for "the player about to receive"
+--   * the pass is complete (it has a recipient); an incomplete pass has no
+--     one to press
+--   * "recognise that the ball is going to be played" is intent, so only the
+--     timing and the distance are matched
+--   * 360 frame of the pressure is not needed: events only
+--   * the page's example follows a press that forces the pass (the second half
+--     of P01); that earlier press is not required here
+--
+-- Written without an event end time (1.7 keeps events as instants): the pass is
+-- on its way until its receipt, so the receipt step r marks the end. A pass
+-- that is never received (it has a recipient but no recorded receipt) does not
+-- match. The receipt must come within 8 s of the pass (passes last about 1.3 s,
+-- up to 7 s in the sample match); the 8 s is our number.
+-- Needs from the language: AFTER / BEFORE with a later step, distance.
+
+PATTERN pushing_on ON match M:
+  x : pass(team = OPP, outcome = succeeded);
+  p : pressure(team = US) AFTER x BEFORE r;
+  r : receipt(team = OPP, player = x.recipient)
+  WHERE distance(p.location, x.end_location) <= 5m
+    AND r.t - x.t <= 8s
+  RETURN clip(x.t - 2s, r.t + 2s);

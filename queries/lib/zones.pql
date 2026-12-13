@@ -3,4 +3,7 @@
 -- Wide: outside the penalty-box width. Placeholder number, review on
 -- hand-checked cases. Used by P12 and P16.
 
-ZONE Wide = rect(x = -52.5..52.5, |y| >= 20.16m);
+ZONE Wide AS abs(y) >= 20.16m;
+
+-- their penalty box, or close to it: placeholder numbers. Used by P10
+ZONE TheirBox AS x >= 36m AND abs(y) <= 20.16m;

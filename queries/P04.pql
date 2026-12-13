@@ -8,24 +8,33 @@
 -- drawing their defensive block across."
 --
 -- Choices:
---   * switch: the ball gets from one side third to the opposite one, in one
---     pass or several (side thirds from 1.9, checked at pass start and end)
+--   * switch: one or more passes that start in a side third and end in the
+--     opposite one (side thirds from 1.9). Leg 1 is the run of our passes up to
+--     our receipt on the opposite side; leg 2 is the run of passes after it,
+--     ending back in the first side. No check that the passes in a leg are
+--     consecutive: a leg is all our build-up passes between the two receipts
 --   * limitation: sides are fixed on the pitch, not relative to how spread out
 --     the team is, so a switch within condensed play is missed
 --   * double: side to side and back again, in one possession
---   * two touches: not recorded, so each pass is made within 2 s of receiving
---   * build-up: every pass starts outside our attacking third
+--   * two touches: not recorded, so each pass is made within 2 s of the event
+--     before it (a receipt or a carry in practice)
+--   * build-up: both switch passes start outside our attacking third
 --   * the defence being pulled across is not checked: it cannot be seen in
 --     events; tracking data could check it
---   * no time limit beyond the 2 s per pass
+--   * no time limit between the two switches beyond the same possession
 --
--- Needs from the language: a run of passes with a condition on every one,
--- time from receipt to pass, "opposite side of", same possession.
+-- Needs from the language: side variable with opposite(s), repeated steps,
+-- prev(x), same possession.
 
 PATTERN double_switch ON match M FOR s IN {Left, Right}:
-  q : pass(team = US, NOT location IN AttThird@US){2,};
-  WHERE q.first.location IN s
-    AND q reaches opposite(s), then s again
-    AND ALL x IN q: gameclock(x) - gameclock(receipt_before(x)) <= 2s
-    AND same_possession(q.first, q.last)
-  RETURN clip(q.first.t - 2s, q.last.t + 5s);
+  a  : pass(team = US, NOT location IN AttThird@US)+;
+  r2 : receipt(team = US, location IN opposite(s));
+  b  : pass(team = US, NOT location IN AttThird@US)+
+  WHERE a.first.location IN s
+    AND a.last.end_location IN opposite(s)
+    AND b.first.location IN opposite(s)
+    AND b.last.end_location IN s
+    AND ALL x IN a WHERE (gameclock(x) - gameclock(prev(x)) <= 2s)
+    AND ALL x IN b WHERE (gameclock(x) - gameclock(prev(x)) <= 2s)
+    AND same_possession(a.first, b.last)
+  RETURN clip(a.first.t - 2s, b.last.t + 5s);

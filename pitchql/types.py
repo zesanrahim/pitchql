@@ -51,6 +51,7 @@ BUILTINS = {
     "ball": (["Instant"], "Location"),
     "score": (["Role", "Instant"], "Number"),
     "closing_speed": (["Player", "Player"], "Speed"),
+    "position": (["Player", "Instant"], "Location"),     # D-061
     "opposite": (["Zone"], "Zone"),
 }
 # event types a step may name: the shared vocabulary (D-019) plus the other StatsBomb types
@@ -60,7 +61,7 @@ EVENT_TYPES = {"event", "pass", "shot", "duel", "recovery", "interception", "fou
                "offside", "own_goal_for", "own_goal_against", "injury_stoppage", "half_start",
                "half_end", "player_on", "player_off", "tactical_shift", "starting_xi", "bad_behaviour",
                "referee_ball_drop", "camera_on", "camera_off", "controlling"}
-TRACKING_ONLY = {"speed", "velocity", "carrier", "has_ball", "closing_speed"}
+TRACKING_ONLY = {"speed", "velocity", "carrier", "has_ball", "closing_speed", "position"}
 
 
 class TypeErr(Exception):
@@ -78,6 +79,8 @@ def fits(have: str, want: str) -> bool:
         return True
     if want == "Player" and have == "PlayerPos":
         return True
+    if want == "Location" and have in ("Player", "PlayerPos"):   # a player stands for its position at the frame (P05)
+        return True
     return False
 
 
@@ -89,12 +92,50 @@ class Checker:
                 raise TypeErr(f"line {d.line}: {d.name} is defined twice")
             self.defs[d.name] = d
         self.errors: List[str] = []
+        self.zones = set()
+        for z in prog.zones:
+            if z.name in ZONES or z.name in self.zones or z.name in self.defs:
+                self.err(z, f"zone {z.name}: that name is already used")
+            self.zones.add(z.name)
+            self.zone_cond(z.cond)
         self._def_types: Dict[str, str] = {}
         self._visiting: List[str] = []
 
     def err(self, node, msg):
         self.errors.append(f"line {getattr(node, 'line', 0)}: {msg}")
         return "Any"
+
+    # --- zones (D-068) ---
+    def zone_cond(self, n):
+        """Only <= and >= joined by AND / OR, so the zone is closed (1.9)."""
+        if isinstance(n, (And, Or)):
+            self.zone_cond(n.left)
+            self.zone_cond(n.right)
+        elif isinstance(n, Cmp) and n.op in ("<=", ">="):
+            for side in (n.left, n.right):
+                if self.zone_value(side) != "Distance":
+                    self.err(n, f"`{show(n)}`: a zone compares distances")
+        else:
+            self.err(n, f"`{show(n)}`: a zone uses only <=, >=, AND and OR")
+
+    def zone_value(self, n):
+        if isinstance(n, Num):
+            return UNIT_TYPE[n.unit]
+        if isinstance(n, Name) and n.id in ("x", "y"):
+            return "Distance"
+        if isinstance(n, Abs):
+            return self.zone_value(n.expr)
+        if isinstance(n, Call) and n.fn == "abs" and len(n.args) == 1:
+            return self.zone_value(n.args[0])
+        if isinstance(n, Bin):
+            types = (self.zone_value(n.left), self.zone_value(n.right))
+            if n.op in ("+", "-") and types[0] == types[1]:
+                return types[0]
+            if n.op == "*" and "Number" in types:
+                return types[0] if types[1] == "Number" else types[1]
+            if n.op == "/" and types[1] == "Number":
+                return types[0]
+        return self.err(n, f"`{show(n)}`: a zone can only use x, y and literal values")
 
     # --- definitions ---
     def def_type(self, name: str) -> str:
@@ -131,6 +172,10 @@ class Checker:
             if st.name in env:
                 self.err(st, f"step name {st.name} is used twice")
             kind = self.step_kind(st)
+            if kind != "Event" and (st.after is not None or st.before is not None):
+                self.err(st, f"{st.name}: AFTER and BEFORE are for event steps only (D-067)")
+            if kind != "Interval" and st.args:
+                self.err(st, f"{st.name}: `{show(st.args[0])}` is not a test; only a state step takes arguments")
             senv = dict(env)
             if kind == "Event":
                 senv["__self__"] = "Event"
@@ -143,6 +188,11 @@ class Checker:
             if st.test is not None:
                 self.truth(st.test, senv)
             env[st.name] = "List" if st.repeated else kind
+        first = p.steps[0]      # a repeated first step needs something to end it (4.2)
+        if first.repeated and first.after is None and first.before is None and \
+                not any(x.after is None and x.before is None for x in p.steps[1:]):
+            self.err(first, f"{first.name}: nothing ends this repeated step; give it BEFORE, "
+                            "or follow it with a step that has no AFTER or BEFORE")
         for st in p.steps:   # AFTER / BEFORE may name later steps (P01: BEFORE bp)
             for b in (st.after, st.before):
                 if b is not None:
@@ -191,6 +241,8 @@ class Checker:
         if isinstance(n, Name):
             return self.name(n, env)
         if isinstance(n, ZoneRef):
+            if n.name not in ZONES | self.zones:
+                return self.err(n, f"`{show(n)}`: unknown zone {n.name}")
             if n.role not in ("US", "OPP"):
                 return self.err(n, f"`{show(n)}`: a zone's view is US or OPP")
             return "Zone"
@@ -251,7 +303,7 @@ class Checker:
                 self.truth(n.test, {**env, "__self__": "Event", n.var: "Event"})
             return "Truth"
         if isinstance(n, (Filter, Of)):
-            return self.err(n, f"`{show(n)}` can only be an argument of count, max, min, mean, lowest, highest")
+            return self.err(n, f"`{show(n)}` can only be an argument of count, max, min, mean, sum, lowest, highest")
         return self.err(n, f"cannot type `{show(n)}`")
 
     def name(self, n: Name, env) -> str:
@@ -268,7 +320,7 @@ class Checker:
             return ATTRS["Possession"][n.id]
         if n.id in ("US", "OPP"):
             return "Role"
-        if n.id in ZONES:
+        if n.id in ZONES or n.id in self.zones:
             return "Zone"
         if n.id in self.defs:
             d = self.defs[n.id]
@@ -298,7 +350,18 @@ class Checker:
                 return self.err(n, "count takes one argument")
             self.set_type(n.args[0], env)
             return "Number"
-        if f in ("max", "min", "mean", "lowest", "highest"):
+        if f in ("lowest_line", "highest_line"):          # D-062
+            if len(n.args) != 4 or not isinstance(n.args[3], Of):
+                return self.err(n, f"{f}(n, gap, min, measure OF set)")
+            self.expect(n.args[0], env, "Number")
+            self.expect(n.args[1], env, "Distance")
+            self.expect(n.args[2], env, "Number")
+            elem = self.set_type(n.args[3].set, env)
+            m = self.type(n.args[3].measure, {**env, "__self__": elem})
+            if m != "Distance" and m != "Any":
+                self.err(n, f"{f} of a {m}: needs a coordinate (Distance)")
+            return "Distance"
+        if f in ("max", "min", "mean", "sum", "lowest", "highest"):
             args = n.args
             if f in ("lowest", "highest"):
                 if len(args) != 2:

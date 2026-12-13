@@ -7,12 +7,14 @@
 --
 -- Choices:
 --   * restart: our corner, free kick, penalty or throw-in
---   * attempt: our shot at or after the restart (a penalty is its own shot)
+--   * attempt: our shot after the restart. A penalty is not matched when the
+--     restart event is the shot itself (a step cannot be both)
 --   * "broken down into open play" has to be made explicit. Here it means:
 --       - more than 10 s of game clock between restart and shot, or
 --       - the opponent holds the ball for 3 s or more in between
 --     A short opponent touch (a clearance) does not break it, so a cleared
---     corner put straight back in still counts, as Opta says
+--     corner put straight back in still counts, as Opta says. Written as: no
+--     opponent controlling event whose possession lasted 3 s or more
 --   * both numbers (10 s, 3 s) are placeholders
 --
 -- Needs from the language: restart field, negation over possessions (none by
@@ -20,8 +22,9 @@
 
 PATTERN set_piece_attempt ON match M:
   r : event(team = US, restart IN {corner, free_kick, penalty, throw_in});
-  s : shot(team = US, AFTER_OR_SAME r)
+  s : shot(team = US)
   WHERE gameclock(s) - gameclock(r) <= 10s
-    AND NOT EXISTS q : possession(team = OPP)
-            WHERE q.end - q.start >= 3s AND q.start <= s.t AND q.end >= r.t
+    AND NOT EXISTS q : event(team = OPP, controlling(q)
+                             AND possession(q).end - possession(q).start >= 3s)
+          BETWEEN r.t AND s.t
   RETURN clip(r.t, s.t + 2s);

@@ -19,21 +19,24 @@
 --   * P14 needs some frame beyond the line, P15 needs none, so a run is in at
 --     most one of them. A run that starts already beyond the line is in neither
 --
--- Needs from the language: THROUGHOUT (negation over an interval), same macros
--- as P14.
+-- Written with: a named STATE, position(p, t) (D-061).
+--
+-- Changes from the draft: "never the carrier" and "never beyond their last
+-- line" are folded into the run's STATE (they must hold at every frame).
+-- "Ahead of the last carrier" is now "ahead of the ball" at the start of the
+-- run (3.2 has no `latest`), which differs when the ball is not at the carrier.
 
-INCLUDE lib/runs.pql;   -- last_line(R, t), forward_run(p)
+INCLUDE lib/runs.pql;   -- last_line(R, t)
 
--- the most recent carrier at or before t, inside possession s (none if there
--- was no carrier yet in s)
-DEFINE last_carrier(s, t) AS carrier(latest(u IN [s.start, t] WHERE carrier(u) EXISTS));
+DEFINE onside_run(p) AS STATE
+  speed(p) >= 5.5 m/s AND velocity(p).x >= speed(p) * 0.7071 AND carrier(t) != p
+  AND position(p, t).x <= last_line(OPP, t)
+  FOR >= 1s BRIDGE 0.2s;
 
 PATTERN run_ahead_of_ball ON match M:
   s : possession(team = US);
   p : player(team = US);
-  r : forward_run(p)
+  r : onside_run(p)
   WHERE r.start >= s.start AND r.end <= s.end
-    AND THROUGHOUT r: carrier(t) != p
-    AND p.x(r.start) > last_carrier(s, r.start).x
-    AND THROUGHOUT r: p.x(t) <= last_line(OPP, t)
+    AND position(p, r.start).x > ball(r.start).x
   RETURN r;

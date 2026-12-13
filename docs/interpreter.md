@@ -38,8 +38,8 @@ python3 -m unittest discover tests                              # 20 tests
    - A last-step list ends at its latest element.
    - A middle list is bounded by its neighbours or by `AFTER` / `BEFORE`.
    - Not supported yet: two repeated steps in a row, or a pattern with one repeated step only.
-4. **A list member whose test is unknown** is kept, and the whole match becomes unknown.
-5. **D-033 as written.** One match per ending event (true first, then earliest start, then lowest `seq` per step), then one per start event (earliest end).
+4. **A list member whose test is unknown** is kept as possible, and only what depends on it becomes unknown (now written in 4.2).
+5. **D-033 as written.** One match per ending event (true first, then earliest start, then lowest `seq` per step), then one per start event (true first, then earliest end; 4.6, D-069).
    - Side effect: without a time window, "earliest start" pulls every match back to the first possible start in the period. P01 with no `WHERE` gives only 2-3 matches per team.
    - So D-033 assumes every pattern bounds its span, with a window or a possession condition.
 6. **`NOT EXISTS ... BETWEEN a AND b` (D-050).** The window is by the clock and includes both ends (1.7 rule 2), so tie order cannot flip it. Events bound to the pattern's own steps are skipped: otherwise P20's window `BETWEEN p AND s` would find the pass `p` itself.
@@ -48,14 +48,15 @@ python3 -m unittest discover tests                              # 20 tests
    - A region thinner than 1 m outside the view can be missed, giving a definite answer where the exact rule gives unknown.
    - When a filter doesn't look at position (e.g. `WHERE NOT keeper`), one point is enough, and `x` / `y` extremes come from the grid's bounds.
    - An unseen keeper is counted only when no keeper is listed.
-9. **Aggregates with unseen players** give a range. If the set may be empty, a comparison that would be true becomes unknown (D-022: a condition on none is false).
+9. **Aggregates over `x` or `y` with unseen players** use the whole unseen area as the possible range, without checking the filter at each spot. This is always safe (it can only turn a definite answer into unknown) and keeps P09 and P24 under a minute. Counts still check each spot exactly, trying a coarse spread first so they usually stop early.
+10. **Aggregates with unseen players** give a range. If the set may be empty, a comparison that would be true becomes unknown (D-022: a condition on none is false).
 10. **In a `STATE` body, `t` names the frame's instant.** P21 and P22 need it to call `players(R, t)`, and Kieran's P14 uses `t` the same way.
 11. **Two proposed instant parts: `.period` and `.clock`.** P21 needs "second half, after 35:00", and 2.5 has no way to say it.
 12. **Definitions see only their inputs**, and repeated calls with the same inputs are computed once.
 13. **`controlling(e)` and `change_of_holder(e)` are built-ins.** 1.8 computes possession from them before any query runs. `regain` and `turnover` are in `queries/lib/events.pql`. The regain rule is therefore written twice (Python and library), and a test checks that they agree on every event of the sample.
 14. **`players(R, t)` at a computed instant** (not an event's own) has no 360 frame, so every player is unseen. On-pitch players come from the last event at or before `t`.
 
-## Accepted on top of 3.2 (already used in the team's drafts)
+## Accepted on top of the first draft of 3.2 (now written into 3.2)
 
 - `INCLUDE path;` (paths relative to `queries/`).
 - Steps `p : player(...)`, `s : possession(...)`, and `m : some_state(p)` (binds an interval).
@@ -89,7 +90,7 @@ Match 3795506 (Italy v England):
 | P24 passing through the press | 32 (4 true) | 41 (4 true) | no label |
 | P01 press-trap | 0 | 0 | hand check agrees, see below |
 
-Times on this laptop are 0.1 s to 47 s per query per team (P24 is the slowest: 360 counts at two instants per candidate). The interpreter is naive on purpose.
+Times on this laptop are 0.1 s to about 60 s per query per team (P09 and P24 are the slowest). P08 takes about 73 s for Italy. Counts are cached by their inputs, because the lists in P08 overlap and the same count would otherwise be redone for every start event. The interpreter is naive on purpose.
 
 **P20, the 3 matches the label doesn't have** (for Kevin's scoring; the query was *not* changed to fit the label):
 - #1271: the receiver is fouled, keeps the ball, dribbles and shoots 9 s later.
