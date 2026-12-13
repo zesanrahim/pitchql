@@ -717,7 +717,7 @@ class Evaluator:
             fast = self.pos_free(s) and isinstance(of.measure, Name) and of.measure.id in ("x", "y")
             axis = isinstance(of.measure, Name) and of.measure.id in ("x", "y")
             for n, samples in self.unseen_classes(s, one_point=fast):
-                if axis and not fast:      # D-067: no grid; hidden players may or may not count, anywhere
+                if axis and not fast:      # no grid: a hidden player may or may not count, anywhere
                     a, b = self.ctx.sample_bounds(s.frame, of.measure.id)
                     unit = "m"
                     classes.append((0, n, a, b))
