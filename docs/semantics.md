@@ -926,7 +926,7 @@ Template:
 - **Cost:** can give unknown where the exact answer is definite (shared unseen players across conditions). A true or false is only as good as the two points below.
 - **Assumption, not verified:** the 360 list is complete inside the visible area. It cannot be checked without tracking for the same match.
 - **Interpreter limit:** unseen players are tried on a 1 m grid, so an off-camera strip thinner than 1 m can be missed.
-- **Status:** proposed, to be approved.
+- **Status:** confirmed by Kevin; team not yet confirmed.
 
 ### D-028: Possession is defined by the language from controlling events (1.8)
 - **Decision:** a possession starts at the first controlling event (pass, cross, shot, carry, set-piece restart, recovery) by a team that did not hold the ball, continues through non-controlling events, and ends before the other team's next controlling event or at the end of the period. Dead-ball stops do not end it. The provider's possession is kept as an optional extra for diagnosis.
