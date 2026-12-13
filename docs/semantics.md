@@ -379,7 +379,7 @@ possession : Event -> Possession      -- the possession the event falls in (even
 - A possession for team T starts at the first controlling event by T after the other team held the ball, or at the first controlling event of a period (the kick-off).
 - It continues through any events, of either team, that are not controlling (a pressure, a lost duel, a foul committed).
 - It ends just before the other team's next controlling event, or at the end of the period. In interval terms (1.10) it is `[start, end)`, with `end` the time of that next controlling event.
-- **[PROPOSED review edit] A possession is open until it ends.** Which possession an event falls in is known at that event, because the start is already known. The `end` is known only when the other team's next controlling event arrives (or the period ends), so a causal live feed (Tier-1, no future) cannot know it earlier. Until then the possession is *open* and its `end` is unknown. Rules that need only the start or the holder (`possession(e)`, `same_possession(a, b)`, `within possession` for events already seen) work on an open possession. Rules that need the end (`forward_gain`, `ball_travel`, "across the whole possession" in P08) are evaluated when it closes, so a streaming run reports them at that moment, not before. An offline run gives the same answers; it just sees the close in advance.
+- **[PROPOSED review edit] A possession is open until it ends.** Which possession an event falls in is known at that event, because the start is already known. The `end` is known only when the other team's next controlling event arrives (or the period ends), so a causal live feed (Tier-1, no future) cannot know it earlier. Until then the possession is *open* and its `end` is unknown. Rules that need only the start or the holder (`possession(e)`, `same_possession(a, b)`, `within possession` for events already seen) work on an open possession. Rules that need the end ("across the whole possession" in P08) are evaluated when it closes, so a streaming run reports them at that moment, not before. An offline run gives the same answers; it just sees the close in advance.
 - A dead-ball stop does not end it (D-005). A throw-in or free kick taken by the same team does not change the holder. One taken by the other team does, because the restart is that team's controlling event.
 - StatsBomb's own `possession` and `possession_team` are kept as optional extras, for diagnosing disagreements only.
 - Why: StatsBomb has it, Metrica does not, IDSSE's `BallPossessionPhase` is closer to a per-event counter (1,292 distinct values over 1,333 events in the sample), and the counterpress flag (P02) has to be rebuilt from raw primitives, so borrowing the provider's possession chain would leak its logic into our answer.
@@ -526,7 +526,6 @@ An event step without repetition binds an `Event`. A step with `+`, `*` or `{n,}
 | `max`, `min`, `mean` of a measure | `PlayerSet` or `List` | that measure |
 | `possession(e)` | `Event` | `Possession` |
 | `same_possession(a, b)` | two `Event`s | `Truth` |
-| `forward_gain(s)`, `ball_travel(s)` | `Possession` | `Distance` |
 | `abs(m)` | any measure | same type |
 | `carrier(t)` | `Instant` with a tracking frame | `Player`, or none |
 | `opposite(s)` | `Side` | the other `Side` |
@@ -911,7 +910,7 @@ Template:
 - **Why / forced by:** P02 must be rebuilt from raw primitives; IDSSE and Metrica have no usable possession label.
 - **Rejected:** the provider's possession as the definition.
 - **To hand-check:** shots, clearances, keeper saves.
-- **[PROPOSED review edit]** A possession is open until the other team's next controlling event or the period end; its `end` is `[start, end)` with `end` that event's time. Rules that need the holder or start work while it is open; rules that need the end (P08, `forward_gain`, `ball_travel`) are evaluated when it closes, so offline and streaming runs agree and a streaming run reports them at the close.
+- **[PROPOSED review edit]** A possession is open until the other team's next controlling event or the period end; its `end` is `[start, end)` with `end` that event's time. Rules that need the holder or start work while it is open; rules that need the end (P08) are evaluated when it closes, so offline and streaming runs agree and a streaming run reports them at the close.
 - **Status:** proposed, to be approved.
 
 ### D-029: Patterns do not reset on possession change; scoping is opt-in (1.8)
