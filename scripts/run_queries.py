@@ -14,13 +14,10 @@ sys.path.insert(0, str(ROOT))
 from pitchql.__main__ import main as pitchql  # noqa: E402
 from tests.test_queries import NOT_YET_PASSING  # noqa: E402
 
-NEEDS_INCLUDE_ONLY = {"P01", "P02"}   # listed as not passing, but run with the events library
-
-
 def main() -> int:
     bad = []
     for path in sorted((ROOT / "queries").glob("*.pql")):
-        if path.stem in NOT_YET_PASSING - NEEDS_INCLUDE_ONLY:
+        if path.stem in NOT_YET_PASSING:
             continue
         print(f"== {path.stem}", flush=True)
         args = ["run", str(path), "--include", str(ROOT / "queries" / "lib" / "events.pql"),

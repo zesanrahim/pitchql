@@ -11,12 +11,7 @@ from pitchql.types import check
 
 QUERIES = Path(__file__).resolve().parents[1] / "queries"
 
-NOT_YET_PASSING = {
-    "P01", "P02",                                                   # missing INCLUDE lib/events.pql
-    "P03", "P11",                                                   # type errors
-    "P04", "P05", "P06", "P08", "P09", "P10", "P12", "P13", "P14",  # syntax not in 3.2
-    "P15", "P16",
-}
+NOT_YET_PASSING = set()   # every query passes; list one here only with a reason in docs/interpreter.md
 
 
 def passes(path: Path) -> bool:
