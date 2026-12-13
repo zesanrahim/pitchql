@@ -1,4 +1,4 @@
--- P24 passing through the press (rough draft; syntax not final)
+-- P24 passing through the press (syntax 3.2, Kieran's draft of Dec 11)
 --
 -- Source: "The objective of passing the press, however, is to open the pitch
 -- up by taking out at least two or three pressing players."
@@ -8,7 +8,8 @@
 --     tackle) with at least 2 of their players within 10 m of it
 --   * pressing players: their players within 10 m of the ball at the regain
 --     and goal-side of it (x > ball x in our view)
---   * "taken out": a later pass or carry of ours in the same possession, within
+--   * "taken out": a later completed pass, or a carry (carries have no outcome),
+--     of ours in the same possession, within
 --     10 s, after which at least 2 of those pressers are no longer goal-side.
 --     360 frames have no player ids (1.3), so this is read as: at least 2 fewer
 --     of their players goal-side of the ball within 15 m, from the regain's
@@ -18,18 +19,22 @@
 --     required; only the outcome is
 --   * unseen players make both counts ranges, so the difference can be unknown
 --
+-- One match per regain: D-033 keeps the earliest pass or carry that does it.
+--
 -- Needs from the language: the regain macro, counts at two instants, arithmetic
 -- on counts that are ranges, "the next event" after a step, scoping by
 -- possession.
 
-DEFINE goalside(R, t, c, r) AS count(players(R, t) WHERE x > c.x AND dist(loc, c) <= r);
+INCLUDE lib/events.pql;   -- regain(e)
+
+-- their players within r of event e and goal-side of it (x above e's in our view)
+DEFINE goalside(R, e, r) AS
+  count(players(R, e.t) WHERE x > e.location.x AND distance(loc, e.location) <= r);
 
 PATTERN pass_through_press ON match M WITHIN POSSESSION:
   r : regain(team = US);
-  q : (pass | carry)(team = US, outcome = succeeded)
-  WHERE count(players(OPP, r.t) WHERE dist(loc, r.location) <= 10m) >= 2
-    AND gameclock(q) - gameclock(r) <= 10s
-    AND goalside(OPP, r.t, r.location, 15m)
-      - goalside(OPP, next(q).t, next(q).location, 15m) >= 2
-  ONE MATCH PER r, EARLIEST q
+  q : event(team = US, (type = pass AND outcome = succeeded) OR type = carry)
+  WHERE count(players(OPP, r.t) WHERE distance(loc, r.location) <= 10m) >= 2
+    AND q.t - r.t <= 10s
+    AND goalside(OPP, r, 15m) - goalside(OPP, next(q), 15m) >= 2
   RETURN clip(r.t - 2s, next(q).t + 3s);

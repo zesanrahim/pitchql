@@ -1,4 +1,4 @@
--- P20 shot assist (rough draft; syntax not final)
+-- P20 shot assist (syntax 3.2, Kieran's draft of Dec 11)
 --
 -- Source: StatsBomb pass attribute shot_assist: "Added if the pass was an
 -- assist to a shot (that did not score a goal)."
@@ -20,6 +20,6 @@
 
 PATTERN shot_assist ON match M WITHIN POSSESSION:
   p : pass(team = US, outcome = succeeded);
-  s : shot(team = US, player = p.recipient, outcome != goal)
+  s : shot(team = US, player = p.recipient, outcome = failed)   -- failed = not a goal
   WHERE NOT EXISTS x : controlling(player != p.recipient) BETWEEN p AND s
   RETURN clip(p.t - 3s, s.t + 2s);

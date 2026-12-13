@@ -1,0 +1,19 @@
+-- Shared event tests (rough draft; syntax 3.2). Used by P01, P20, P23, P24.
+--
+-- `controlling(e)` (1.8) and `change_of_holder(e)` (1.8) are built into the
+-- interpreter, because possession is part of the data model and is computed
+-- from them before any query runs. The regain part of `controlling` must stay
+-- the same as `regain` below (tests/test_interpreter.py checks this).
+--
+--   * regain: a recovery, an interception or a won tackle, by the team that
+--     gets the ball (P01 press-trap choice; no established control needed)
+--   * turnover: a change of holder in open play (1.8, D-021). The event is the
+--     new holder's first controlling event, so `turnover(team = OPP)` means
+--     we lost the ball
+
+DEFINE regain(e) AS
+     (e.type = recovery AND e.outcome = succeeded)
+  OR (e.type = interception AND e.outcome = succeeded)
+  OR (e.type = duel AND e.subtype = tackle AND e.outcome = succeeded);
+
+DEFINE turnover(e) AS change_of_holder(e) AND e.restart = open_play;

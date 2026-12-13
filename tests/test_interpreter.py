@@ -1,0 +1,170 @@
+"""Interpreter tests. Run: python3 -m unittest discover tests
+
+Hand-built matches check the matcher's meaning; the StatsBomb sample (if downloaded)
+checks the library and a regression on P20.
+"""
+import unittest
+from pathlib import Path
+
+from pitchql.evaluate import Context, is_regain, run_pattern
+from pitchql.model import (OPP, PITCH, UNKNOWN, US, Event, Frame, Match, Period, PlayerPos, Team)
+from pitchql.syntax import Program, SyntaxErr, parse, parse_file
+from pitchql.types import check
+
+ROOT = Path(__file__).resolve().parents[1]
+LIB = parse_file(ROOT / "queries" / "lib" / "events.pql")
+D = ROOT / "data" / "statsbomb"
+
+PRESS_TRAP = """
+PATTERN left_press_trap ON match M:
+  b  : pass(team = OPP, location IN LeftBuildupThird@OPP){2,};
+  p  : pressure(team = US)+ AFTER b.first BEFORE bp;
+  bp : pass(team = OPP, angle_from_straight_back <= 45deg);
+  r  : regain(team = US)
+  WHERE r.location IN OppHalf@US
+    AND same_possession(b.first, bp)
+    AND gameclock(r) - gameclock(bp) <= 8s
+    AND count(players(US, r.t) WHERE x > ball.x) >= 3
+  RETURN clip(b.first.t - 2s, r.t + 5s);
+"""
+
+
+def prog(src: str) -> Program:
+    p = parse(src)
+    p.defines = LIB.defines + p.defines
+    errs = check(p)
+    assert not errs, errs
+    return p
+
+
+class Build:
+    """A tiny match: 11 players a side (ids 1-11 US, 21-31 OPP; 1 and 21 are keepers)."""
+
+    def __init__(self):
+        self.events, self.frames = [], {}
+
+    def add(self, typ, team, t, loc, end=None, player=None, outcome="succeeded", subtype=None):
+        n = len(self.events)
+        player = player or (5 if team == US else 25)
+        e = Event(f"e{n}", typ, team, player, 1, float(t), n, loc, end, outcome,
+                  None, "open_play", subtype)
+        self.events.append(e)
+        return e
+
+    def frame(self, e, us_xs, seen=PITCH):
+        players = [PlayerPos(US, (x, 0.0)) for x in us_xs]
+        if seen is PITCH:   # whole pitch seen: list everyone
+            players += [PlayerPos(US, (-50.0, 0.0), keeper=True)] if len(us_xs) < 11 else []
+            players += [PlayerPos(OPP, (40.0 - i, 5.0), keeper=(i == 0)) for i in range(11)]
+        self.frames[e.id] = Frame("freeze", e.period, e.t, e.location, list(seen), players)
+
+    def match(self):
+        starters = {US: [(i, i == 1) for i in range(1, 12)], OPP: [(i, i == 21) for i in range(21, 32)]}
+        return Match("test", "test", Team(1, "Us", "home"), Team(2, "Them", "away"), Team(1, "Us", "home"),
+                     [Period(1, 0.0, 2700.0)], self.events, self.frames, starters, [])
+
+
+def press_trap_match(regain_t=15, ahead=(35, 36, 37, 38), seen=PITCH, n_build=3):
+    b = Build()
+    for k in range(n_build):           # their build-up on their left: x >= 17.5, y <= -11.33
+        b.add("pass", OPP, 1 + k, (30.0, -20.0), (28.0, -22.0))
+    b.add("pressure", US, 5, (28.0, -21.0))
+    b.add("pass", OPP, 10, (25.0, -25.0), (40.0, -25.0))     # straight back toward their goal
+    r = b.add("recovery", US, regain_t, (30.0, -20.0))
+    b.frame(r, list(ahead) + [10.0] * (10 - len(ahead)), seen)
+    return b.match()
+
+
+class Matcher(unittest.TestCase):
+    def run_one(self, m, src=PRESS_TRAP):
+        p = prog(src)
+        return run_pattern(m, p, p.patterns[0])
+
+    def test_press_trap_true(self):
+        res = self.run_one(press_trap_match())
+        self.assertEqual(len(res), 1)
+        self.assertIs(res[0].truth, True)
+        self.assertEqual(len(res[0].bindings["b"]), 3)        # D-033: earliest start, all 3 passes
+        self.assertEqual(res[0].clip, (1, 0.0, 20.0))
+
+    def test_press_trap_window(self):
+        self.assertEqual(self.run_one(press_trap_match(regain_t=18.1)), [])
+        self.assertEqual(len(self.run_one(press_trap_match(regain_t=18.0))), 1)   # 8 s is inside
+
+    def test_press_trap_too_few_ahead(self):
+        self.assertEqual(self.run_one(press_trap_match(ahead=(35, 36))), [])
+
+    def test_press_trap_unknown_when_unseen(self):
+        # only a small box around the ball is seen; 2 listed ahead, others could be ahead
+        box = [(25.0, -25.0), (33.0, -25.0), (33.0, -15.0), (25.0, -15.0)]
+        res = self.run_one(press_trap_match(ahead=(31, 32), seen=box))
+        self.assertEqual(len(res), 1)
+        self.assertIs(res[0].truth, UNKNOWN)
+
+    def test_press_trap_false_when_area_seen(self):
+        # the whole area ahead of the ball is seen, so unseen players cannot be there (1.5)
+        ahead_area = [(30.0, -34.0), (52.5, -34.0), (52.5, 34.0), (30.0, 34.0)]
+        self.assertEqual(self.run_one(press_trap_match(ahead=(31, 32), seen=ahead_area)), [])
+
+    def test_min_repeat(self):
+        self.assertEqual(self.run_one(press_trap_match(n_build=1)), [])
+
+    def test_absent_window(self):
+        b = Build()
+        b.add("pressure", US, 10, (0.0, 0.0), player=5)
+        b.add("pressure", US, 12, (0.0, 0.0), player=6)    # 2 s later: inside, ends included
+        b.add("pressure", US, 20, (0.0, 0.0), player=7)
+        src = """PATTERN lone ON match M:
+          p : pressure(team = US)
+          WHERE NOT EXISTS q : pressure(team = US, player != p.player) BETWEEN p.t - 2s AND p.t + 2s
+          RETURN p;"""
+        res = self.run_one(b.match(), src)
+        self.assertEqual([r.bindings["p"].player for r in res], [7])
+
+    def test_list_field_rejected(self):
+        p = parse("PATTERN t ON match M:\n b : pass(team = US)+;\n r : shot(team = US)\n"
+                  " WHERE b.location IN OppHalf RETURN r;")
+        self.assertTrue(any("is a list" in e for e in check(p)))
+
+    def test_units_rejected(self):
+        p = parse("PATTERN t ON match M:\n b : pass(team = US);\n r : shot(team = US)\n"
+                  " WHERE r.t - b.t <= 8 RETURN r;")
+        self.assertTrue(any("needs its unit" in e for e in check(p)))
+
+    def test_no_bounded_repeat(self):
+        with self.assertRaises(SyntaxErr):
+            parse("PATTERN t ON match M:\n b : pass(team = US){2,4};\n RETURN b;")
+
+
+@unittest.skipUnless((D / "events_3795506.json").exists(), "StatsBomb sample not downloaded")
+class OnSample(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from pitchql.load_statsbomb import load_match
+        cls.m = load_match(D, 3795506, us="home")
+
+    def test_regain_lib_matches_builtin(self):
+        from pitchql.evaluate import Evaluator
+        ctx = Context(self.m, LIB)
+        E = Evaluator(ctx)
+        d = next(x for x in LIB.defines if x.name == "regain")
+        for e in self.m.events:
+            self.assertEqual(E.call_def(d, [e], {}), is_regain(e), e.seq)
+
+    def test_possessions(self):
+        ctx = Context(self.m, Program())
+        self.assertGreater(len(ctx.poss), 150)
+        for a, b in zip(ctx.poss, ctx.poss[1:]):
+            if a.period == b.period:
+                self.assertNotEqual(a.team, b.team)
+
+    def test_p20_finds_every_labelled_assist(self):
+        p = parse_file(ROOT / "queries" / "P20.pql")
+        got = {r.bindings["p"].seq for r in run_pattern(self.m, p, p.patterns[0])}
+        label = {e.seq for e in self.m.events if e.team == US and e.extra.get("pass.shot_assist")}
+        self.assertLessEqual(label, got)
+        self.assertEqual(got - label, {1271, 2075, 2638})   # diagnosed in docs/interpreter.md
+
+
+if __name__ == "__main__":
+    unittest.main()

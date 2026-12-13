@@ -40,5 +40,5 @@ DEFINE forward_run(p) AS STATE
 
 -- looser run, matches P18's movement test (without the ball clause)
 DEFINE run(p) AS STATE
-  speed(p) >= 5.5 m/s AND velocity(p).x > 0
+  speed(p) >= 5.5 m/s AND velocity(p).x > 0 m/s
   FOR >= 1s;

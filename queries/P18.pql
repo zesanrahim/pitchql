@@ -1,4 +1,4 @@
--- P18 third-man run (rough draft; syntax not final)
+-- P18 third-man run (syntax 3.2, Kieran's draft of Dec 11)
 --
 -- Source: "Two players exchange passes before a third makes an off-the-ball
 -- run into space to receive."
@@ -7,11 +7,12 @@
 --   * A passes to B, B passes to C (the corpus note: a pass and a pass on, not
 --     a one-two); C is neither A nor B
 --   * both passes complete, by us, in one possession, B's pass within 6 s of A's
---   * C's run: speed >= 5.5 m/s toward their goal (velocity x > 0), for at
---     least 1 s, without the ball; it starts after A's pass and is still going
---     when B passes
---   * into space: no opponent within 3 m of C when B's pass arrives (C's
---     receipt; on IDSSE, the receipt is derived from tracking, D-019)
+--   * C's run: `run` from lib/runs.pql (5.5 m/s toward their goal, >= 1 s);
+--     it starts after A's pass and is still going when B passes. The local
+--     DEFINE is gone (lib note). "Without the ball" is not written: between A's
+--     pass and B's pass the ball is with A, then B, so C does not have it
+--   * into space: no opponent within 3 m of C at C's receipt (step c; on
+--     IDSSE, the receipt is derived from tracking, D-019)
 --   * runs on IDSSE (events and tracking from one match, D-007)
 --   * dropped: "draw an opponent out of position by moving forward with the
 --     ball" (no measurable rule)
@@ -20,17 +21,14 @@
 -- relations with events (starts after, contains), duration, the recipient of
 -- one pass as the player of the next, scoping by possession.
 
-DEFINE run(pl) AS STATE
-  speed(pl) >= 5.5 m/s AND velocity(pl).x > 0 AND NOT has_ball(pl)
-  FOR >= 1s;
+INCLUDE lib/runs.pql;   -- run(p): 5.5 m/s, moving toward their goal, for >= 1 s
 
 PATTERN third_man_run ON match M WITHIN POSSESSION:
   a : pass(team = US, outcome = succeeded);
   b : pass(team = US, outcome = succeeded, player = a.recipient,
-           recipient NOT IN {a.player, a.recipient})
-  WHERE gameclock(b) - gameclock(a) <= 6s
-    AND EXISTS i : run(b.recipient)
-          WITH i.start >= a.t AND b.t IN i
-    AND count(players(OPP, rec(b).t)
-              WHERE dist(loc, position(b.recipient, rec(b).t)) <= 3m) = 0
-  RETURN clip(a.t - 2s, rec(b).t + 3s);
+           recipient NOT IN {a.player, a.recipient});
+  c : receipt(team = US, player = b.recipient)
+  WHERE b.t - a.t <= 6s
+    AND EXISTS i IN run(b.recipient) WHERE (i.start >= a.t AND b.t IN i)
+    AND count(players(OPP, c.t) WHERE distance(loc, c.location) <= 3m) = 0
+  RETURN clip(a.t - 2s, c.t + 3s);
