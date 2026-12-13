@@ -153,6 +153,59 @@ class Matcher(unittest.TestCase):
                   " WHERE r.t - b.t <= 8 RETURN r;")
         self.assertTrue(any("needs its unit" in e for e in check(p)))
 
+    def test_last_list_runs_to_end_of_possession(self):
+        """D-069: P03's moves and P11's passes are all of them, not the first."""
+        b = Build()
+        b.add("pass", OPP, 1, (0.0, 0.0), (5.0, 0.0))
+        b.add("recovery", US, 2, (-20.0, 0.0))
+        for t, x in ((3, -20.0), (5, -5.0), (7, 10.0)):
+            b.add("carry", US, t, (x, 0.0), (x + 15.75, 0.0))
+        p = parse_file(ROOT / "queries" / "P03.pql")
+        res = run_pattern(b.match(), p, p.patterns[0])
+        self.assertEqual([len(r.bindings["m"]) for r in res], [3])
+
+        b = Build()
+        for t in range(1, 7):                 # six passes: more than P11 allows
+            b.add("pass", OPP, t, (30.0, 0.0), (28.0, 0.0))
+        p = parse_file(ROOT / "queries" / "P11.pql")
+        self.assertEqual(run_pattern(b.match(), p, p.patterns[0]), [])
+
+    def test_true_match_beats_earlier_unknown_one(self):
+        b = Build()
+        b.add("pass", US, 1, (0.0, 0.0))
+        b.add("shot", US, 2, (30.0, 0.0))                          # no frame: unknown
+        s = b.add("shot", US, 3, (30.0, 0.0))
+        b.frame(s, [1.0] * 11)
+        res = self.run_one(b.match(), """PATTERN q ON match M:
+          a : pass(team = US);
+          s : shot(team = US)
+          WHERE count(players(US, s.t) WHERE x >= 0m) >= 1
+          RETURN a, s;""")
+        self.assertEqual([(r.truth, r.bindings["s"].t) for r in res], [(True, 3.0)])
+
+    def test_unknown_list_member(self):
+        b = Build()
+        b.add("pass", US, 1, (0.0, 0.0))
+        p1 = b.add("pressure", US, 2, (0.0, 0.0))
+        b.frame(p1, [1.0] * 11)
+        b.add("pressure", US, 3, (0.0, 0.0))                       # no frame: possible member
+        b.add("shot", US, 4, (30.0, 0.0))
+        m = b.match()
+
+        def truths(where):
+            return [r.truth for r in self.run_one(m, """PATTERN q ON match M:
+              a : pass(team = US);
+              p : pressure(team = US, count(players(US, t) WHERE x >= 0m) >= 1)+;
+              s : shot(team = US)
+              """ + where + " RETURN a, p, s;")]
+        self.assertEqual(truths(""), [True])
+        self.assertEqual(truths("WHERE count(p) >= 1"), [True])
+        self.assertEqual(truths("WHERE count(p) >= 2"), [UNKNOWN])
+        self.assertEqual(truths("WHERE count(p WHERE t >= a.t) >= 2"), [UNKNOWN])
+        self.assertEqual(truths("WHERE p.last.t > a.t"), [UNKNOWN])
+        self.assertEqual(truths("WHERE ALL x IN p WHERE x.team = US"), [True])
+        self.assertEqual(truths("WHERE EXISTS x IN p WHERE x.t > a.t + 1s"), [UNKNOWN])
+
     def test_authored_zone(self):
         """D-068: closed edges, @OPP mirrors, and unseen players can be in it."""
         b = Build()

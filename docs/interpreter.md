@@ -38,8 +38,8 @@ python3 -m unittest discover tests                              # 20 tests
    - A last-step list ends at its latest element.
    - A middle list is bounded by its neighbours or by `AFTER` / `BEFORE`.
    - Not supported yet: two repeated steps in a row, or a pattern with one repeated step only.
-4. **A list member whose test is unknown** is kept, and the whole match becomes unknown.
-5. **D-033 as written.** One match per ending event (true first, then earliest start, then lowest `seq` per step), then one per start event (earliest end).
+4. **A list member whose test is unknown** is kept as possible, and only what depends on it becomes unknown (now written in 4.2).
+5. **D-033 as written.** One match per ending event (true first, then earliest start, then lowest `seq` per step), then one per start event (true first, then earliest end; 4.6, D-069).
    - Side effect: without a time window, "earliest start" pulls every match back to the first possible start in the period. P01 with no `WHERE` gives only 2-3 matches per team.
    - So D-033 assumes every pattern bounds its span, with a window or a possession condition.
 6. **`NOT EXISTS ... BETWEEN a AND b` (D-050).** The window is by the clock and includes both ends (1.7 rule 2), so tie order cannot flip it. Events bound to the pattern's own steps are skipped: otherwise P20's window `BETWEEN p AND s` would find the pass `p` itself.
