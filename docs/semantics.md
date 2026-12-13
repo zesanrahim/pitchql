@@ -667,7 +667,7 @@ The words the grammar uses:
 A name that is not a step, variable, field, zone or definition is read as a fixed value, such as `succeeded`, `open_play` or `Pressure`. A misspelt or missing field is therefore not always reported.
 
 Rules for reading it:
-- **Order (D-047).** Event steps happen in the order written. `AFTER` and `BEFORE` override that for a step, as for the presses in P01. State, possession and player steps have no default order (D-067, 4.5).
+- **Order (D-047).** Event steps happen in the order written. `AFTER` and `BEFORE` override that for a step, as for the presses in P01. State, possession and player steps have no default order (D-067, 4.5). **Warning:** to order them, say so in `WHERE`. `n.start - w.end <= 10s` alone also holds when `n` came long before `w` (the difference is negative); write `n.start >= w.end AND n.start - w.end <= 10s`.
 - **Where a condition goes (D-048).** A test on one step is written in the step's brackets. A test that compares steps, or counts, goes in `WHERE`.
 - **Commas and bare names.** Commas between tests mean `AND`. A name standing alone between them is an argument (`p` in `forward_run(p)`), not a test, so only a state step may have one. Inside a step's brackets, or after `set WHERE`, a bare field name (`team`, `location`, `x`, `keeper`) belongs to the event or player being tested.
 - **State steps** take the state's arguments in the brackets: `r : forward_run(p)`.
@@ -718,7 +718,7 @@ Events in the window are checked whatever their team, so the author names the te
 
 A `STATE` definition gives definite and possible intervals (1.10). `FOR >= d` keeps only intervals at least `d` long: the definite ones must be `d` long by definite frames, the possible ones by definite or unknown frames. `BRIDGE g` joins two intervals separated by a gap of at most `g`, where the gap frames are false. An unknown frame is never a gap (it stays part of the possible interval, D-059). An event tests a state at its own time `t` (is `t` inside an interval, 1.10).
 
-**Steps that are not events (D-067). [PROPOSED, to be approved]**
+**Steps that are not events (D-067). [Confirmed by Kieran; rest of the team not yet]**
 
 | step | binds | value |
 |---|---|---|
@@ -1178,7 +1178,7 @@ Template:
 - **Decision:** a state step binds its whole interval (true for a definite one, unknown for a possible one with no definite part). State, possession and player steps have no default order, cannot repeat, and take no `AFTER` or `BEFORE`; time relations between them go in `WHERE`.
 - **Why / forced by:** P05, P14, P21, P22 and P29 read `.start` and `.end`; P14's `beyond_line` overlaps its run and P28's receipt falls inside one, so "after the step written before" would break them. P21 and P22 had relied on written order and now say `>=` in `WHERE`.
 - **Rejected:** a state step is an instant, the start of its interval (the earlier text of 4.5); ordering state steps as written.
-- **Status:** proposed by Kevin, to be approved by Kieran.
+- **Status:** proposed by Kevin; confirmed by Kieran in session, with a warning added to section 3; rest of the team not yet confirmed.
 
 ### D-068: Authors define zones as a condition on x and y (1.9, 3)
 - **Decision:** `ZONE name AS condition;`, using `x`, `y`, literals, `<=`, `>=`, `AND` and `OR`. Fixed metres in the `US` view, mirrored by `@OPP`.
