@@ -256,6 +256,7 @@ class Context:
 
 class Evaluator:
     def __init__(self, ctx: Context):
+        self._counts = {}
         self.ctx = ctx
         self.memo: Dict[Tuple, Any] = {}
 
@@ -636,6 +637,20 @@ class Evaluator:
                 yield n, (PlayerPos(s.role, p, None, False, kp) for p in pts)
 
     def count(self, s: PS):
+        """Cached: the same count for the same event comes up again for every list that contains it."""
+        try:
+            key = (id(s.frame), s.role, s.unseen_outfield, s.unseen_keeper, tuple(
+                (id(c), tuple((v, memo_key(cenv[v])) for v in sorted(names_in(c)) if v in cenv))
+                for c, cenv in s.conds))
+            hash(key)
+        except TypeError:
+            return self._count(s)
+        c = self._counts
+        if key not in c:
+            c[key] = self._count(s)
+        return c[key]
+
+    def _count(self, s: PS):
         lo = hi = 0
         for p in s.listed:
             r = self.member(s, p)

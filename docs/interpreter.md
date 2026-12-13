@@ -90,7 +90,7 @@ Match 3795506 (Italy v England):
 | P24 passing through the press | 32 (4 true) | 41 (4 true) | no label |
 | P01 press-trap | 0 | 0 | hand check agrees, see below |
 
-Times on this laptop are 0.1 s to about 60 s per query per team (P09 and P24 are the slowest). P08 still takes over 150 s on the sample match: it runs a count over unseen players for every candidate. The interpreter is naive on purpose.
+Times on this laptop are 0.1 s to about 60 s per query per team (P09 and P24 are the slowest). P08 takes about 73 s for Italy. Counts are cached by their inputs, because the lists in P08 overlap and the same count would otherwise be redone for every start event. The interpreter is naive on purpose.
 
 **P20, the 3 matches the label doesn't have** (for Kevin's scoring; the query was *not* changed to fit the label):
 - #1271: the receiver is fouled, keeps the ball, dribbles and shoots 9 s later.
