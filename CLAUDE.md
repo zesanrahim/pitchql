@@ -86,9 +86,10 @@ StatsBomb 360 frames only show players inside a `visible_area` polygon. Each can
 Weeks 1-3 corpus and vocabulary; 4-6 formal semantics; by 9 interpreter; then evaluation and writeup. Semantics is drafted before the interpreter so the interpreter does not define the language by accident.
 
 ## Files in `docs/`
+Files in `docs/local/` are not shared in the repo (not ours to publish); copy them there by hand.
 - `PitchQL__A_Formal_Semantics_...pdf`: our team's proposal (the source for this file)
-- `Sports_Analytics_Program.pdf`: the CARDS program document (El-Roby). Defines P3-a1's official scope and exit criteria.
-- `COMP5118_Final_Project___Proposal___Kevin_Ngeleka.pdf`: a different student's proposal for the same sub-project (theory only, focused on live vs. offline execution). Not our project.
+- `local/Sports_Analytics_Program.pdf`: the CARDS program document (El-Roby). Defines P3-a1's official scope and exit criteria.
+- `local/COMP5118_Final_Project___Proposal___Kevin_Ngeleka.pdf`: a different student's proposal for the same sub-project (theory only, focused on live vs. offline execution). Not our project.
 
 ## Working style
 - Keep answers short and in plain words.
