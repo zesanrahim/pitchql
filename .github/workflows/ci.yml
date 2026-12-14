@@ -37,6 +37,17 @@ jobs:
           curl -sSfL --retry 3 -o data/statsbomb/360_3795506.json    "$BASE/three-sixty/3795506.json"
           curl -sSfL --retry 3 -o data/statsbomb/matches_55_43.json  "$BASE/matches/55/43.json"
 
+      # Metrica sample game 1 (about 65 MB, public sample). Without it the Metrica loader tests are skipped.
+      # The IDSSE tests stay skipped here: its tracking file is 418 MB.
+      - name: Download Metrica sample game
+        env:
+          M: https://raw.githubusercontent.com/metrica-sports/sample-data/master/data/Sample_Game_1
+        run: |
+          mkdir -p data/metrica
+          for f in RawEventsData RawTrackingData_Home_Team RawTrackingData_Away_Team; do
+            curl -sSfL --retry 3 -o data/metrica/Sample_Game_1_$f.csv "$M/Sample_Game_1_$f.csv"
+          done
+
       - name: Run tests
         run: python -m unittest discover -v tests
 
