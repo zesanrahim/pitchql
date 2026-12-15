@@ -209,3 +209,5 @@ Limits:
 ## To compare with the streaming walkthrough
 
 Offline and streaming should both return A, true, with the same clip (4.7). Streaming can report it when e5 and its frame arrive and the clock has moved past t = 15. The clip's end, t = 20, is later than that.
+
+The streaming walkthrough is in `press_trap_streaming.md`; it returns the same match.

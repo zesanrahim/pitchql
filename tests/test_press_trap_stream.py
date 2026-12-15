@@ -1,0 +1,229 @@
+"""Check of docs/press_trap_streaming.md: the hand-designed streaming matcher for P01.
+
+`StreamP01` is the state machine from section 5 of that document, written for P01 only (it is not a
+compiler). It reads one event at a time, never looks ahead, and keeps a handful of registers. The
+tests run it on the hand-worked variants and on random small matches, and compare its final answer
+with the reference interpreter (`run_pattern`). Geometry that is not part of the streaming design
+(zones, pass angle) is written out again here, not imported, so a mistake in one shows up as a
+disagreement. Run: python3 -m unittest discover tests
+"""
+import random
+import unittest
+
+from pitchql.evaluate import is_controlling, is_regain, run_pattern
+from pitchql.model import OPP, PITCH, UNKNOWN, US, Frame, PlayerPos
+
+try:
+    from test_interpreter import PRESS_TRAP, Build, prog
+except ImportError:                       # run as `python3 -m unittest tests.test_press_trap_stream`
+    from tests.test_interpreter import PRESS_TRAP, Build, prog
+
+X3, Y6, HALF_X, HALF_Y = 17.5, 68.0 / 6, 52.5, 34.0
+WINDOW, NEED_AHEAD, N_US = 8.0, 3, 11
+
+
+def in_left_buildup(e):                   # their defensive third on their left, in our view
+    x, y = e.location
+    return x >= X3 and y <= -Y6
+
+
+def is_back_pass(e):                      # within 45 degrees of straight back (toward their goal line, +x)
+    dx = e.end_location[0] - e.location[0]
+    dy = e.end_location[1] - e.location[1]
+    return dx > 0 and abs(dy) <= dx
+
+
+def ahead_range(frame, ball_x):
+    """Players of US past the ball: (lowest, highest). Seen areas here are rectangles."""
+    lo = sum(1 for p in frame.players if p.team == US and p.loc is not UNKNOWN and p.loc[0] > ball_x)
+    listed = sum(1 for p in frame.players if p.team == US)
+    unseen = max(0, N_US - listed)
+    xs = [q[0] for q in frame.seen]
+    ys = [q[1] for q in frame.seen]
+    covers = bool(xs) and min(xs) <= ball_x and max(xs) >= HALF_X and min(ys) <= -HALF_Y and max(ys) >= HALF_Y
+    return lo, lo + (0 if covers else unseen)
+
+
+class StreamP01:
+    """Registers (section 5.2). One period at a time; reset when the period changes."""
+
+    def __init__(self, frames):
+        self.frames, self.out, self.period = frames, [], None
+        self.reset()
+
+    def reset(self):
+        self.holder = None            # team holding the ball (1.8)
+        self.b_first = None           # first build-up pass of this possession
+        self.b_n = 0                  # build-up passes so far, capped at 2
+        self.last_p = None            # seq of our latest pressure
+        self.pending = []             # back-passes still inside 8 s: (seq, t, b_first)
+        self.reported = {}            # first build-up pass -> (truth, regain seq)
+
+    def feed(self, e):
+        if e.period != self.period:
+            self.period = e.period
+            self.reset()
+        # 1. the clock moved: forget back-passes that can no longer reach a regain
+        self.pending = [q for q in self.pending if e.t <= q[1] + WINDOW]
+        self.reported = {k: v for k, v in self.reported.items() if k in {q[2] for q in self.pending} | self.live()}
+        # 2. a possession change resets the build-up registers
+        if is_controlling(e) and e.team != self.holder:
+            self.holder, self.b_first, self.b_n = e.team, None, 0
+        # 3. regain: try to close a match
+        if e.team == US and is_regain(e):
+            self.regain(e)
+        # 4. back-pass: judged against the build-up as it was before this event
+        if e.team == OPP and e.type == "pass" and is_back_pass(e):
+            if self.b_n >= 2 and self.last_p is not None and self.last_p > self.b_first:
+                self.pending.append((e.seq, e.t, self.b_first))
+        # 5. build-up pass
+        if e.team == OPP and e.type == "pass" and in_left_buildup(e):
+            if self.b_first is None:
+                self.b_first = e.seq
+            self.b_n = min(2, self.b_n + 1)
+        # 6. pressure
+        if e.team == US and e.type == "pressure":
+            self.last_p = e.seq
+
+    def live(self):
+        return {self.b_first} if self.b_first is not None else set()
+
+    def regain(self, r):
+        if not self.pending or r.location[0] < 0:                      # r IN OppHalf@US
+            return
+        lo, hi = ahead_range(self.frames[r.id], r.location[0])
+        if hi < NEED_AHEAD:
+            return
+        truth = True if lo >= NEED_AHEAD else UNKNOWN
+        # per ending event: earliest start, then lowest back-pass
+        b0 = min(q[2] for q in self.pending)
+        bp = min(q[0] for q in self.pending if q[2] == b0)
+        # per start event: a true match before an unknown one, then the earlier ending
+        old = self.reported.get(b0)
+        if old is None or (old[0] is UNKNOWN and truth is True):
+            self.reported[b0] = (truth, r.seq)
+            self.out.append((truth, b0, bp, r.seq, max(0.0, self.t_of[b0] - 2), r.t + 5))
+
+
+def run_stream(m):
+    s = StreamP01(m.frames360)
+    s.t_of = {e.seq: e.t for e in m.events}
+    for e in m.events:
+        s.feed(e)
+    final = {}                                    # one match per start event: later messages replace earlier
+    for truth, b0, bp, r, c0, c1 in s.out:
+        final[b0] = (truth, b0, r, c0, c1)
+    return s.out, sorted(final.values(), key=lambda v: v[1])
+
+
+def run_ref(m):
+    p = prog(PRESS_TRAP)
+    out = []
+    for res in run_pattern(m, p, p.patterns[0]):
+        out.append((res.truth, res.bindings["b"][0].seq, res.bindings["r"].seq, res.clip[1], res.clip[2]))
+    return sorted(out, key=lambda v: v[1])
+
+
+BOX = [(25.0, -25.0), (33.0, -25.0), (33.0, -15.0), (25.0, -15.0)]
+
+
+def trap(regains=((15, (35, 36, 37, 38), PITCH),), n_build=3, pressure=True):
+    """The walkthrough match; `regains` is a list of (t, our players ahead, visible area)."""
+    b = Build()
+    for k in range(n_build):
+        b.add("pass", OPP, 1 + k, (30.0, -20.0), (28.0, -22.0))
+    if pressure:
+        b.add("pressure", US, 5, (28.0, -21.0))
+    b.add("pass", OPP, 10, (25.0, -25.0), (40.0, -25.0))
+    for t, ahead, seen in regains:
+        r = b.add("recovery", US, t, (30.0, -20.0))
+        b.frame(r, list(ahead) + [10.0] * (10 - len(ahead)), seen)
+    return b.match()
+
+
+class Walkthrough(unittest.TestCase):
+    def agree(self, m):
+        _, got = run_stream(m)
+        self.assertEqual(got, run_ref(m))
+        return got
+
+    def test_true(self):
+        got = self.agree(trap())
+        self.assertEqual(got, [(True, 0, 5, 0.0, 20.0)])
+
+    def test_late_and_boundary(self):
+        self.assertEqual(self.agree(trap(regains=((18.1, (35, 36, 37, 38), PITCH),))), [])
+        self.assertEqual(len(self.agree(trap(regains=((18.0, (35, 36, 37, 38), PITCH),)))), 1)
+
+    def test_too_few_false_one_pass_no_press(self):
+        self.assertEqual(self.agree(trap(regains=((15, (35, 36), PITCH),))), [])
+        self.assertEqual(self.agree(trap(n_build=1)), [])
+        self.assertEqual(self.agree(trap(pressure=False)), [])
+
+    def test_unknown_and_false_by_view(self):
+        got = self.agree(trap(regains=((15, (31, 32), BOX),)))
+        self.assertIs(got[0][0], UNKNOWN)
+        area = [(30.0, -34.0), (52.5, -34.0), (52.5, 34.0), (30.0, 34.0)]
+        self.assertEqual(self.agree(trap(regains=((15, (31, 32), area),))), [])
+
+    def test_second_regain_is_not_a_second_match(self):
+        got = self.agree(trap(regains=((15, (35, 36, 37, 38), PITCH), (16, (35, 36, 37, 38), PITCH))))
+        self.assertEqual(got, [(True, 0, 5, 0.0, 20.0)])
+
+    def test_unknown_then_upgraded(self):
+        m = trap(regains=((15, (31, 32), BOX), (16, (35, 36, 37, 38), PITCH)))
+        out, got = run_stream(m)
+        self.assertEqual([o[0] for o in out], [UNKNOWN, True])      # reported twice, replaced once
+        self.assertEqual(got, run_ref(m))
+        self.assertEqual(got, [(True, 0, 6, 0.0, 21.0)])
+
+    def test_unknown_not_upgraded_after_window(self):
+        m = trap(regains=((15, (31, 32), BOX), (19, (35, 36, 37, 38), PITCH)))   # 19 - 10 = 9 s: too late
+        out, got = run_stream(m)
+        self.assertEqual([o[0] for o in out], [UNKNOWN])
+        self.assertEqual(got, run_ref(m))
+
+    def test_regain_after_possession_closed_still_matches(self):
+        """The regain closes their possession, but a second regain still reads the old back-pass."""
+        m = trap(regains=((15, (31, 32), BOX), (17, (35, 36, 37, 38), PITCH)))
+        self.assertEqual(self.agree(m), [(True, 0, 6, 0.0, 22.0)])
+
+
+class Random(unittest.TestCase):
+    def test_random_matches_agree(self):
+        rng = random.Random(5118)
+        kinds = [("pass", OPP, (30.0, -20.0), (28.0, -22.0)),      # build-up pass (twice: most likely)
+                 ("pass", OPP, (30.0, -20.0), (28.0, -22.0)),
+                 ("pass", OPP, (25.0, -25.0), (40.0, -25.0)),      # back-pass in the build-up zone
+                 ("pressure", US, (20.0, -20.0), None),
+                 ("recovery", US, (30.0, -20.0), None),
+                 ("pass", OPP, (5.0, 10.0), (20.0, 10.0)),         # back-pass elsewhere
+                 ("pass", OPP, (0.0, 0.0), (-5.0, 0.0)),           # forward pass elsewhere
+                 ("pressure", US, (20.0, -20.0), None),
+                 ("recovery", US, (30.0, -20.0), None),
+                 ("recovery", US, (-10.0, 0.0), None),             # our half: not a match
+                 ("pass", US, (0.0, 0.0), (10.0, 0.0))]            # ends their possession
+        checked = true_n = unknown_n = 0
+        for _ in range(1500):
+            b = Build()
+            times = sorted(rng.choice([k / 2 for k in range(0, 40)]) for _ in range(rng.randint(5, 16)))
+            for t in times:
+                typ, team, loc, end = rng.choice(kinds)
+                e = b.add(typ, team, t, loc, end)
+                if typ == "recovery":
+                    ahead = [rng.choice([5.0, 35.0, 36.0, 37.0]) for _ in range(rng.randint(1, 6))]
+                    seen = PITCH if rng.random() < 0.6 else BOX
+                    pad = [10.0] * (10 - len(ahead))
+                    b.frame(e, ahead + pad, seen)
+            m = b.match()
+            ref, got = run_ref(m), run_stream(m)[1]
+            self.assertEqual(got, ref, [(e.type, e.team, e.t) for e in m.events])
+            checked += 1
+            true_n += sum(1 for v in ref if v[0] is True)
+            unknown_n += sum(1 for v in ref if v[0] is UNKNOWN)
+        self.assertGreater(true_n, 10)       # the random matches are not all empty
+        self.assertGreater(unknown_n, 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
