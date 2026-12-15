@@ -1,6 +1,6 @@
--- P01 press-trap in SQL:2016 MATCH_RECOGNIZE. NOT RUN (no engine here); written by hand.
+-- P01 press-trap in SQL:2016 MATCH_RECOGNIZE. Written by hand; runs in Trino (TRINO.md).
 -- Input: one row per event, already flattened by hand:
---   period, t (game clock s), seq, type, team ('US'|'OPP'), x, y (canonical, metres, US attacks +x),
+--   period, t (game clock s), seq, type, team ('US'|'OPP'), x, y (metres, in the acting team's own view, attacking +x),
 --   back_deg (angle from straight back, passes only), poss_id (possession number),
 --   ahead_cnt (number of US players with x > ball x in the 360 frame, precomputed per event).
 -- Not expressible here: ahead_cnt is a join to the frame, so the rule "count at the regain"
