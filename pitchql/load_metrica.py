@@ -229,6 +229,14 @@ def _events(path: Path, us_side: str, tr: Tracking, period_start: Dict[int, floa
             extra={"metrica.type": typ, "metrica.subtype": sub,
                    "start_frame": frame, "end_frame": int(r["End Frame"]),
                    "end_t": float(r["End Time [s]"]) - period_start[p]}))
+        if name == "pass" and outcome == "succeeded" and recipient:
+            # D-019: Metrica has no receipt events, but a completed pass records who received it,
+            # when (End Time) and where (End X/Y). seq after every source row at that time.
+            end_t = float(r["End Time [s]"]) - period_start[p]
+            events.append(Event(
+                id=f"m{i}r", type="receipt", team=role, player=recipient, period=p, t=end_t,
+                seq=len(rows) + i, location=loc(r["End X"], r["End Y"]), outcome="succeeded",
+                restart="open_play", extra={"derived_from": f"m{i}"}))
     events.sort(key=lambda e: e.key)
     return events
 

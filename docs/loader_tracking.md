@@ -56,6 +56,7 @@ A match has about 145,000 frames with 22 players each. As Python objects that is
 | `clearance` | `CLEARANCE` subtypes | none |
 | `miscontrol` | `BALL LOST` with no end point | none |
 | `foul`, `foul_won` | `FAULT RECEIVED` gives `foul_won` only | `Foul` gives both |
+| `receipt` | derived from each completed `PASS` (receiver, end time, end point) | none |
 | others | `card` | `card`, `substitution`, and the rest as snake_case (`other_ball_action`, `offside`, ...) |
 
 ## Checks (tests in `tests/test_load_tracking.py`)
@@ -69,7 +70,8 @@ A match has about 145,000 frames with 22 players each. As Python objects that is
 ## Findings for the team
 
 1. **IDSSE `Delete` events don't match any event id.** The 108 deletes have their own ids, so the file already has the deletions applied. 1.4's "apply them at load" just means dropping them.
-2. **Neither source has `pressure`, `carry` or `receipt` events, and IDSSE has no pass or shot end location** (`end_location` is unknown, D-022). D-019 says these are derived from tracking. That isn't done yet. Until it is, P02, P04 and P23 (pressure), P18 and P31 (`end_location`) give unknown or nothing on these sources.
+2. **Neither source has `pressure` or `carry` events, and IDSSE has no pass or shot end location** (`end_location` is unknown, D-022). D-019 says these are derived from tracking. That isn't done. Until it is, pressure-based patterns (P01, P23) find nothing on these sources, and P31 gives unknown on IDSSE.
+   - **Metrica `receipt` events are derived from completed passes** (Dec 15): the receiver, at the pass's `End Time`, at its end point. They are not in the source as events, but every field comes from the source's own pass row. IDSSE gives a recipient but not when or where the ball arrived, so it has no receipts (P25 finds nothing there).
 3. **IDSSE `OtherBallAction`** (287 events, a touch that is neither a pass nor a shot) is kept as `other_ball_action`. It isn't a controlling event (1.8), so possessions on IDSSE are built from fewer events than on StatsBomb.
 4. **Metrica y direction is from the README** (0,0 top left), not measured. The shot check confirms x but not y. P04 and P31 (left / right) inherit this.
 5. **The ball is a median 5.5 m from the IDSSE pass location at the event time**, against 2.65 m for the passer. Either the event clock is slightly before the kick, or the ball track lags. This matters for `ball(t)` at a pass, so it's worth a look in the viewer.

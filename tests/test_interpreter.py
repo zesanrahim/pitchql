@@ -126,6 +126,22 @@ class Matcher(unittest.TestCase):
         self.assertEqual(hit(f"sum({S}) >= 1m"), 0)
         self.assertEqual(hit(f"max({S}) >= -100m"), 0)
 
+    def test_line_unknown_when_an_unseen_player_could_join_two(self):
+        """D-062 with D-027: lines -30,-29 and -21,-20 are seen; one opponent is unseen in the
+        strip -27 < x < -22. At -24.5 they would join both lines (mean -24.9), so a test that is
+        true at both ends of the strip is still only unknown."""
+        b = Build()
+        e = b.add("pass", US, 1, (0.0, 0.0), (5.0, 0.0))
+        players = [PlayerPos(US, (-50.0 + i, 30.0)) for i in range(10)] + [PlayerPos(OPP, (50.0, 0.0), keeper=True)]
+        players += [PlayerPos(OPP, (x, 0.0)) for x in (-30.0, -29.0, -21.0, -20.0, 10.0, 12.0, 14.0, 16.0, 18.0)]
+        seen = [(-52.5, -34.0), (-27.0, -34.0), (-27.0, 33.0), (-22.0, 33.0), (-22.0, -34.0),
+                (52.5, -34.0), (52.5, 34.0), (-52.5, 34.0)]
+        b.frames[e.id] = Frame("freeze", 1, 1.0, e.location, seen, players)
+        src = ("PATTERN q ON match M:\n  e : event(team = US)\n  WHERE lowest_line(1, 5m, 2, "
+               "x OF players(OPP, e.t) WHERE NOT keeper) <= -25m\n  RETURN instant(e.t);")
+        res = self.run_one(b.match(), src)
+        self.assertEqual([r.truth for r in res], [UNKNOWN])
+
     def test_press_trap_window(self):
         self.assertEqual(self.run_one(press_trap_match(regain_t=18.1)), [])
         self.assertEqual(len(self.run_one(press_trap_match(regain_t=18.0))), 1)   # 8 s is inside
