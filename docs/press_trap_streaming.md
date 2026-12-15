@@ -297,13 +297,18 @@ The same as offline. Notes:
   - Only ties are shuffled. A tied event cannot arrive after the clock has passed its `t`; later lateness is not tested. Nothing is measured about how the delay costs time.
 - What it does not cover: tracking sources and the frame buffer, unknown members in a list, more than one period, and the second half's mirrored orientation.
 
-## 9. For the team to decide
+## 9. Notes for the write-up, and what needs the team
 
-1. **4.7 and ties.** 4.7 says a match is reported at its last step and, in its last bullet, that an event is not final until the clock passes its `t`. Section 5.5 resolves this by reporting at release, after the clock has passed. Proposed edit to 4.7: say that explicitly, and say what a tie can change. 1.7 says windows use the clock only, so P01's 8 s window is not affected by tie order. What a tie can change is sequencing (`AFTER`, `BEFORE`, the default order) and possession, and the tie tests in section 8 show a lost match from exactly that.
-2. **`settled` and provisional unknowns.** An unknown match can be replaced for up to the window (8 s after the back-pass here). Proposed: add `settled` as a third kind of output in 4.7.
-3. **Dominance (5.4).** A compiler optimisation with three conditions the compiler can check. It is a claim about the compiler, not about the language, and does not need a semantics change.
-4. **Clip end after the report.** `RETURN clip(..., r.t + 5s)` ends after the match is reported. Proposed: clips are described as intervals the consumer fills in, never as already-played footage.
-5. **Tier-2 revisions (5.9).** A stance, for Kieran to confirm.
+`docs/semantics.md` is frozen. Nothing below changes what a query means, so none of it is an edit to that file. These are recorded here. Any change to `semantics.md` after the freeze would be a team decision.
+
+**Known wording issue in 4.7 (not changed).** 4.7's last bullet says the order inside a tie can change what a window holds. 1.7 rule 2 says windows use the clock only, so tie order cannot flip a window (P01's 8 s window is not affected). What a tie can change is sequencing (`AFTER`, `BEFORE`, the default order) and possession. The tie tests in section 8 show a lost match from exactly that. Results are the same under both readings. Only the sentence is wrong.
+
+**Implementation notes (streaming design, not language):**
+1. **Reporting after ties.** 4.7 already says an event is not final until the clock passes its `t`. Section 5.5 reports at release, after the clock has passed, through the tie hold-back (5.1).
+2. **`settled` and provisional unknowns.** An unknown match can be replaced for up to the window (8 s after the back-pass here), as 4.7 and D-069 already allow. `settled` is a message a matcher can send when the window has closed. It is a protocol choice and does not change what a match is.
+3. **Dominance (5.4).** A compiler optimisation with three conditions the compiler can check. It relies on 4.6, which is already written.
+4. **Clip end after the report.** `RETURN clip(..., r.t + 5s)` ends after the match is reported. A consumer that wants video has to wait. This is how a clip is used, not what it means.
+5. **Tier-2 revisions (5.9).** A design stance: a revised feed is a new run. For Kieran to confirm.
 6. **Offline plan.** The offline walkthrough keeps combination B and discards it. 5.4 says why streaming need not build it. The offline compilation design could use the same trick (keep only the earliest start for each back-pass), which that document notes as possible "only after `WHERE` is known to hold for that start". The condition here is stronger and checkable: `WHERE` does not read the start.
 
 ## Comparison with FlinkCEP
