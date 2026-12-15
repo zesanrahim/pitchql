@@ -1,0 +1,128 @@
+% Tables and code blocks for the paper, ready to paste. Numbers come from the repo:
+%   sizes:    python3 scripts/count_sizes.py
+%   results:  python3 baselines/run_p01_trino.py   (see baselines/TRINO.md)
+%   coverage: baselines/COVERAGE.md (our judgement from reading, not tested code)
+% Needs: \usepackage{listings}  (booktabs is already loaded by acmart)
+% Suggested place for each one is in the comment above it.
+
+\lstset{basicstyle=\ttfamily\scriptsize, columns=fullflexible, keepspaces=true,
+        breaklines=true, frame=single, xleftmargin=0pt}
+
+% ---------------------------------------------------------------------------
+% Related Work, paragraph on MATCH_RECOGNIZE: "We executed our MATCH_RECOGNIZE
+% version of the press-trap query (P01) in Trino (Figure~\ref{fig:p01-code})."
+% Also useful in Evaluation (size comparison). Comments are removed, as in the size counts.
+\begin{figure*}[t]
+\begin{minipage}[t]{0.46\textwidth}
+\begin{lstlisting}
+PATTERN left_press_trap ON match M:
+  b  : pass(team = OPP,
+        location IN LeftBuildupThird@OPP){2,};
+  p  : pressure(team = US)+
+        AFTER b.first BEFORE bp;
+  bp : pass(team = OPP,
+        angle_from_straight_back <= 45deg);
+  r  : regain(team = US)
+  WHERE r.location IN OppHalf@US
+    AND same_possession(b.first, bp)
+    AND gameclock(r) - gameclock(bp) <= 8s
+    AND count(players(US, r.t)
+          WHERE x > ball(r.t).x) >= 3
+  RETURN clip(b.first.t - 2s, r.t + 5s);
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.52\textwidth}
+\begin{lstlisting}[language=SQL]
+SELECT * FROM events
+MATCH_RECOGNIZE (
+  PARTITION BY period
+  ORDER BY t, seq
+  MEASURES FIRST(b.t) AS b_first_t,
+           bp.t AS bp_t, r.t AS r_t
+  ONE ROW PER MATCH
+  AFTER MATCH SKIP PAST LAST ROW
+  PATTERN (b{2,} (p | o)* bp (o | p)* r)
+  DEFINE
+    b  AS type = 'pass' AND team = 'OPP'
+          AND y > 11.3 AND x < -17.5,
+    p  AS type = 'pressure' AND team = 'US',
+    bp AS type = 'pass' AND team = 'OPP'
+          AND back_deg <= 45
+          AND poss_id = FIRST(b.poss_id),
+    r  AS type IN ('recovery','interception',
+                   'tackle_won')
+          AND team = 'US' AND x > 0
+          AND t - bp.t <= 8 AND ahead_cnt >= 3
+);
+\end{lstlisting}
+\end{minipage}
+\caption{The press-trap query (P01) in PitchQL (left) and in SQL:2016
+\texttt{MATCH\_RECOGNIZE} (right). The SQL needs the possession number
+(\texttt{poss\_id}), the angle of the pass (\texttt{back\_deg}) and the player
+count (\texttt{ahead\_cnt}) computed into columns beforehand.}
+\label{fig:p01-code}
+\end{figure*}
+
+% ---------------------------------------------------------------------------
+% Related Work (both paragraphs: "to measure their length in lines and tokens") and Evaluation.
+\begin{table}[t]
+\caption{Specification length (lines / tokens) for six patterns. Comments and blank
+lines are excluded. The baselines also need columns computed beforehand
+(possession, per-frame geometry), which is not counted. Where a baseline is shorter,
+it skips the hard part (see text).}
+\label{tab:sizes}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Pattern & PitchQL & pandas & MATCH\_RECOGNIZE & FlinkCEP \\
+\midrule
+P01 & 11 / 144 & 26 / 449 & 17 / 180 & 19 / 379 \\
+P03 &  9 / 114 & 16 / 267 & 15 / 164 &  8 / 174 \\
+P05 & 17 / 242 & 48 / 627 & 14 /  96 &  6 / 103 \\
+P09 & 14 / 299 & 13 / 159 & 13 / 124 &  8 / 237 \\
+P13 &  8 / 103 & 19 / 303 & 15 / 132 &  8 / 186 \\
+P27 &  5 /  75 & 20 / 272 & 16 / 135 &  2 /  53 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------------
+% Related Work (MATCH_RECOGNIZE paragraph, after "ran one (P01)") and Evaluation.
+\begin{table}[t]
+\caption{Matches found for P01 by PitchQL, pandas and \texttt{MATCH\_RECOGNIZE} (Trino).
+Real matches are 6 StatsBomb matches with each team as ours (12 runs).}
+\label{tab:p01-run}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Case & PitchQL & pandas & MATCH\_RECOGNIZE \\
+\midrule
+Real matches (12 runs)                        & 0 & 0 & 0 \\
+Made-up: should match                         & 1 & 1 & 1 \\
+Made-up: regain 8.1 s after the back-pass     & 0 & 0 & 0 \\
+Made-up: our press between their build-up passes & 1 & 1 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------------
+% Related Work (both paragraphs, for the other 26 patterns) and Coverage and Limitations.
+% Our judgement from reading each pattern; not tested code.
+\begin{table}[t]
+\caption{The 26 patterns not written out, judged on paper: can the pattern text say
+it (Y), only with columns computed beforehand or a filter afterwards (P), or not
+without changing its meaning (N)?}
+\label{tab:coverage}
+\small
+\begin{tabular}{lrrr}
+\toprule
+ & Y & P & N \\
+\midrule
+pandas                 & 26 & 0 & 0 \\
+\texttt{MATCH\_RECOGNIZE} & 3 & 22 & 1 \\
+FlinkCEP               & 2 & 23 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+% pandas is ordinary code, so it can say anything; 6 of its 26 lose the ``unknown'' answer.
+% The three MATCH_RECOGNIZE Y cases are P07, P12, P31; FlinkCEP Y: P07, P12; N for both: P17.
