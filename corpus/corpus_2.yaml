@@ -7,7 +7,7 @@
 # Patterns are renumbered P01-P32 in the old order. `legacy_id` holds the label from corpus.json.
 
 version: "0.3.0"
-freeze_date: null
+freeze_date: "2026-12-13"
 patterns:  # 32 patterns
   - id: "P01"
     legacy_id: "P01"
