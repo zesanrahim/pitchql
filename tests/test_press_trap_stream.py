@@ -105,15 +105,52 @@ class StreamP01:
             self.out.append((truth, b0, bp, r.seq, max(0.0, self.t_of[b0] - 2), r.t + 5))
 
 
-def run_stream(m):
+class HoldBack:
+    """The tie hold-back of section 5.1: events with the same (period, t) wait until a later one arrives
+    (the clock has passed), then are released in seq order."""
+
+    def __init__(self, sink):
+        self.sink, self.group = sink, []
+
+    def feed(self, e):
+        if self.group and (e.period, e.t) != (self.group[0].period, self.group[0].t):
+            self.flush()
+        self.group.append(e)
+
+    def flush(self):
+        for e in sorted(self.group, key=lambda x: x.seq):
+            self.sink(e)
+        self.group = []
+
+
+def run_stream(m, delivered=None, hold_back=False):
+    """`delivered` is the order events arrive in (default: seq order). With `hold_back` they pass through
+    the tie hold-back first."""
     s = StreamP01(m.frames360)
     s.t_of = {e.seq: e.t for e in m.events}
-    for e in m.events:
-        s.feed(e)
+    hb = HoldBack(s.feed) if hold_back else None
+    for e in (m.events if delivered is None else delivered):
+        (hb.feed if hb else s.feed)(e)
+    if hb:
+        hb.flush()                                # end of the period: the clock passes everything
     final = {}                                    # one match per start event: later messages replace earlier
     for truth, b0, bp, r, c0, c1 in s.out:
         final[b0] = (truth, b0, r, c0, c1)
     return s.out, sorted(final.values(), key=lambda v: v[1])
+
+
+def shuffle_ties(m, rng):
+    """Delivery with each group of events at the same t in random order. Groups stay in time order: the
+    lateness is bounded by the tie, which is the case the hold-back is for."""
+    out, group = [], []
+    for e in m.events:
+        if group and e.t != group[0].t:
+            rng.shuffle(group)
+            out += group
+            group = []
+        group.append(e)
+    rng.shuffle(group)
+    return out + group
 
 
 def run_ref(m):
@@ -238,40 +275,87 @@ class RealMatches(unittest.TestCase):
         self.assertEqual(self.check(m, (89.4, 115.2))[0][1:3], (0, 6))
 
 
+KINDS = [("pass", OPP, (30.0, -20.0), (28.0, -22.0)),      # build-up pass (twice: most likely)
+         ("pass", OPP, (30.0, -20.0), (28.0, -22.0)),
+         ("pass", OPP, (25.0, -25.0), (40.0, -25.0)),      # back-pass in the build-up zone
+         ("pressure", US, (20.0, -20.0), None),
+         ("recovery", US, (30.0, -20.0), None),
+         ("pass", OPP, (5.0, 10.0), (20.0, 10.0)),         # back-pass elsewhere
+         ("pass", OPP, (0.0, 0.0), (-5.0, 0.0)),           # forward pass elsewhere
+         ("pressure", US, (20.0, -20.0), None),
+         ("recovery", US, (30.0, -20.0), None),
+         ("recovery", US, (-10.0, 0.0), None),             # our half: not a match
+         ("pass", US, (0.0, 0.0), (10.0, 0.0))]            # ends their possession
+
+
+def random_match(rng, times, n_lo, n_hi):
+    b = Build()
+    for t in sorted(rng.choice(times) for _ in range(rng.randint(n_lo, n_hi))):
+        typ, team, loc, end = rng.choice(KINDS)
+        e = b.add(typ, team, t, loc, end)
+        if typ == "recovery":
+            ahead = [rng.choice([5.0, 35.0, 36.0, 37.0]) for _ in range(rng.randint(1, 6))]
+            seen = PITCH if rng.random() < 0.6 else BOX
+            b.frame(e, ahead + [10.0] * (10 - len(ahead)), seen)
+    return b.match()
+
+
 class Random(unittest.TestCase):
     def test_random_matches_agree(self):
         rng = random.Random(5118)
-        kinds = [("pass", OPP, (30.0, -20.0), (28.0, -22.0)),      # build-up pass (twice: most likely)
-                 ("pass", OPP, (30.0, -20.0), (28.0, -22.0)),
-                 ("pass", OPP, (25.0, -25.0), (40.0, -25.0)),      # back-pass in the build-up zone
-                 ("pressure", US, (20.0, -20.0), None),
-                 ("recovery", US, (30.0, -20.0), None),
-                 ("pass", OPP, (5.0, 10.0), (20.0, 10.0)),         # back-pass elsewhere
-                 ("pass", OPP, (0.0, 0.0), (-5.0, 0.0)),           # forward pass elsewhere
-                 ("pressure", US, (20.0, -20.0), None),
-                 ("recovery", US, (30.0, -20.0), None),
-                 ("recovery", US, (-10.0, 0.0), None),             # our half: not a match
-                 ("pass", US, (0.0, 0.0), (10.0, 0.0))]            # ends their possession
-        checked = true_n = unknown_n = 0
+        true_n = unknown_n = 0
         for _ in range(1500):
-            b = Build()
-            times = sorted(rng.choice([k / 2 for k in range(0, 40)]) for _ in range(rng.randint(5, 16)))
-            for t in times:
-                typ, team, loc, end = rng.choice(kinds)
-                e = b.add(typ, team, t, loc, end)
-                if typ == "recovery":
-                    ahead = [rng.choice([5.0, 35.0, 36.0, 37.0]) for _ in range(rng.randint(1, 6))]
-                    seen = PITCH if rng.random() < 0.6 else BOX
-                    pad = [10.0] * (10 - len(ahead))
-                    b.frame(e, ahead + pad, seen)
-            m = b.match()
+            m = random_match(rng, [k / 2 for k in range(0, 40)], 5, 16)
             ref, got = run_ref(m), run_stream(m)[1]
             self.assertEqual(got, ref, [(e.type, e.team, e.t) for e in m.events])
-            checked += 1
             true_n += sum(1 for v in ref if v[0] is True)
             unknown_n += sum(1 for v in ref if v[0] is UNKNOWN)
         self.assertGreater(true_n, 10)       # the random matches are not all empty
         self.assertGreater(unknown_n, 3)
+
+
+class TieHoldBack(unittest.TestCase):
+    """Section 5.1 and 5.5: tied events can arrive in any order inside their tie."""
+
+    def tied_pressure(self):
+        """A pressure and the back-pass share t = 10. In the order the pressure comes first (seq 3, back-pass 4)."""
+        b = Build()
+        for k in range(3):
+            b.add("pass", OPP, 1 + k, (30.0, -20.0), (28.0, -22.0))
+        p = b.add("pressure", US, 10, (28.0, -21.0))
+        bp = b.add("pass", OPP, 10, (25.0, -25.0), (40.0, -25.0))
+        r = b.add("recovery", US, 15, (30.0, -20.0))
+        b.frame(r, [35.0, 36.0, 37.0, 38.0] + [10.0] * 6, PITCH)
+        return b.match(), p, bp
+
+    def test_late_tied_pressure_is_lost_without_the_hold_back(self):
+        m, p, bp = self.tied_pressure()
+        ref = run_ref(m)
+        self.assertEqual(len(ref), 1)                                      # in the order: pressure, then back-pass
+        late = [e for e in m.events if e is not p]
+        late.insert(late.index(bp) + 1, p)                                 # the pressure arrives after the back-pass
+        self.assertEqual(run_stream(m, delivered=late)[1], [])             # no buffer: the match is lost
+        self.assertEqual(run_stream(m, delivered=late, hold_back=True)[1], ref)
+
+    def test_in_order_delivery_is_unchanged_by_the_hold_back(self):
+        m, _, _ = self.tied_pressure()
+        self.assertEqual(run_stream(m, hold_back=True)[1], run_ref(m))
+
+    def test_random_ties(self):
+        """Many ties, each tie group delivered in random order. With the hold-back the answer is always the
+        interpreter's; without it some answers differ."""
+        rng = random.Random(1)
+        without_differs = with_differs = nonempty = 0
+        for _ in range(1500):
+            m = random_match(rng, [float(k) for k in range(0, 14)], 6, 14)
+            ref = run_ref(m)
+            order = shuffle_ties(m, rng)
+            with_differs += run_stream(m, delivered=order, hold_back=True)[1] != ref
+            without_differs += run_stream(m, delivered=order)[1] != ref
+            nonempty += bool(ref)
+        self.assertEqual(with_differs, 0)
+        self.assertGreater(without_differs, 0)       # the test can fail: the buffer is doing something
+        self.assertGreater(nonempty, 10)
 
 
 if __name__ == "__main__":
