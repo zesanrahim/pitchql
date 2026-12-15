@@ -189,6 +189,55 @@ class Walkthrough(unittest.TestCase):
         self.assertEqual(self.agree(m), [(True, 0, 6, 0.0, 22.0)])
 
 
+def real(events, ahead_xs, ball):
+    """A real match as the offline doc lists it: only the events that are part of the match.
+    The freeze frame is a stand-in: the listed players past the ball, the rest of our team behind it."""
+    b = Build()
+    for typ, team, t, loc, end in events:
+        e = b.add(typ, team, t, loc, end)
+    pad = [-20.0] * (10 - len(ahead_xs))
+    b.frame(e, list(ahead_xs) + pad, PITCH)
+    return b.match()
+
+
+class RealMatches(unittest.TestCase):
+    """The two real traces in docs/press_trap_streaming.md, section 7 (times in seconds from the half's start)."""
+
+    def check(self, m, clip):
+        out, got = run_stream(m)
+        self.assertEqual(len(out), 1)                         # reported once, never replaced
+        ref = run_ref(m)
+        self.assertEqual([g[:3] for g in got], [r[:3] for r in ref])
+        self.assertEqual(len(got), 1)
+        self.assertIs(got[0][0], True)
+        self.assertAlmostEqual(got[0][3], clip[0])
+        self.assertAlmostEqual(got[0][4], clip[1])
+        self.assertAlmostEqual(ref[0][3], clip[0])
+        self.assertAlmostEqual(ref[0][4], clip[1])
+        return got
+
+    def test_north_macedonia_v_netherlands(self):             # match 3788770, 10:43.0 to 10:55.3
+        m = real([("pass", OPP, 643.0, (43.0, -15.4), (37.0, -31.0)),
+                  ("pressure", US, 644.6, (32.2, -31.2), None),
+                  ("pass", OPP, 645.1, (37.0, -32.6), (5.8, -31.0)),
+                  ("pressure", US, 646.5, (5.0, -31.4), None),
+                  ("pass", OPP, 648.5, (10.8, -33.1), (19.2, -25.9)),
+                  ("recovery", US, 655.3, (1.4, 19.0), None)],
+                 [6.7, 6.8, 10.8, 15.7, 20.3, 25.6], 1.4)
+        self.assertEqual(self.check(m, (641.0, 660.3))[0][1:3], (0, 5))
+
+    def test_russia_v_denmark(self):                          # match 3788769, 1:31.4 to 1:50.2
+        m = real([("pass", OPP, 91.4, (47.6, -25.5), (44.4, -25.8)),
+                  ("pass", OPP, 103.7, (39.7, -33.9), (36.6, -23.7)),
+                  ("pass", OPP, 104.5, (36.6, -24.5), (35.7, -30.3)),
+                  ("pass", OPP, 105.4, (35.7, -30.3), (10.1, -15.1)),
+                  ("pressure", US, 107.4, (7.0, -12.5), None),
+                  ("pass", OPP, 107.9, (6.9, -13.4), (11.1, -9.3)),
+                  ("recovery", US, 110.2, (11.2, -5.7), None)],
+                 [16.5, 20.0, 27.9], 11.2)
+        self.assertEqual(self.check(m, (89.4, 115.2))[0][1:3], (0, 6))
+
+
 class Random(unittest.TestCase):
     def test_random_matches_agree(self):
         rng = random.Random(5118)

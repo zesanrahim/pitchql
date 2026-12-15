@@ -1,6 +1,6 @@
 # Press-trap (P01) by hand: streaming, and a streaming compilation design
 
-Draft. The query is `queries/P01.pql`. The data is the same made-up match as in `press_trap_offline.md` (`press_trap_match` in `tests/test_interpreter.py`), so the two walkthroughs can be compared line by line. Section 5 is a paper design for P3-a2; no compiler is built. Section 7 describes a small check in code: `tests/test_press_trap_stream.py`.
+Draft. The query is `queries/P01.pql`. The data is the same made-up match as in `press_trap_offline.md` (`press_trap_match` in `tests/test_interpreter.py`), so the two walkthroughs can be compared line by line. Section 5 is a paper design for P3-a2; no compiler is built. Section 8 describes a small check in code: `tests/test_press_trap_stream.py`.
 
 The claim to test (semantics 4.7): a streaming run returns the same matches, with the same truth values and clips, as the offline run. It only knows them later.
 
@@ -131,7 +131,7 @@ The obvious compilation is a non-deterministic automaton with one run per candid
 2. **Everything `WHERE` and the steps need from the start is monotone in it.** An earlier start makes "at least 2 build-up passes" and "a pressure after `b.first`" easier to satisfy, never harder.
 3. **Nothing reads the later part of the list.** `WHERE` reads only `b.first`, and `RETURN` reads `b.first.t`.
 
-Under these three, if any start makes a pair valid then the earliest one does, and the earliest is the one 4.6 would pick. So a start that is not the earliest can be forgotten. For three-valued data the same holds with two registers per list (earliest start that is certainly in the list, earliest that is possibly in it): the "possible" one stands in for the unknown truth value. This is written down but not checked by the code in section 7, which uses data with no unknown list members.
+Under these three, if any start makes a pair valid then the earliest one does, and the earliest is the one 4.6 would pick. So a start that is not the earliest can be forgotten. For three-valued data the same holds with two registers per list (earliest start that is certainly in the list, earliest that is possibly in it): the "possible" one stands in for the unknown truth value. This is written down but not checked by the code in section 8, which uses data with no unknown list members.
 
 If a pattern fails the test (for example it counts `b` against a threshold above the minimum, or reads `b.last`), the compiler falls back to one run per start inside the current possession. The number of runs is then bounded by the number of candidate events in one possession.
 
@@ -189,7 +189,7 @@ The causal Tier-1 feed gives definite reports as above. Tier-2 data (revised, id
 
 ## 6. Variants, by hand
 
-Each is the made-up match above with one change. All of them are also run by the check in section 7, and the streaming answer matches the interpreter in each.
+Each is the made-up match above with one change. All of them are also run by the check in section 8, and the streaming answer matches the interpreter in each.
 
 | variant | what the matcher does | result |
 |---|---|---|
@@ -230,16 +230,70 @@ If e6 is at t = 19 instead (9 s after e4), e4 has gone. Nothing replaces the unk
 
 e5 (unknown, as above) closes their possession, because our recovery is a controlling event. `b_first` and `b_n` are cleared. e6 at t = 17 (true) still produces the upgrade, because `pending` still holds (e4, 10, e0), and that entry was made while the possession was open. A design that dropped `pending` at the possession change would miss this. The check includes this case.
 
-## 7. Check in code
+## 7. On real data
+
+The same two Euro 2020 matches as in the offline doc (StatsBomb open data: attribution required, non-commercial use). Coordinates are in metres from the centre spot, US attacking toward +x, times from the start of the half. **The event tables are copied by hand from the offline doc, not re-read from the StatsBomb files** (`data/` is empty in this checkout). Those tables list only the events that are part of the match. Other events happened in between and are not shown. The matcher would see them. They cannot change these results, for these reasons:
+
+- an unlisted opponent build-up pass only raises `b_n`, which is already at 2;
+- an unlisted pressure of ours only moves `last_p` later, which keeps it after `b_first`;
+- an unlisted controlling event by us would reset the build-up registers. The offline doc found `same_possession(b.first, bp)` true, so there was none;
+- an unlisted back-pass would add another entry to `pending`. Selection takes the lowest-numbered one for the earliest start, and the offline run chose the listed one.
+
+The frames are stand-ins in the check: the listed players past the ball, the rest of our team behind it. The offline doc says six (example 1) and three (example 2) visible players settle the count, so unseen players cannot change it.
+
+### 7.1 Example 1: an edge case (North Macedonia v Netherlands, match 3788770, Netherlands as US)
+
+| after event (seq, time) | `holder` | `b_first` | `b_n` | `last_p` | `pending` | what happened |
+|---|---|---|---|---|---|---|
+| 493 (10:43.0, OPP pass) | OPP | 493 | 1 | none | empty | their possession (it may have started earlier, on events not listed). Starts at (43.0, -15.4), in the zone. Goes 6 m forward: not a back-pass |
+| 496 (10:44.6, US pressure) | OPP | 493 | 1 | 496 | empty | not controlling |
+| 497 (10:45.1, OPP pass) | OPP | 493 | 2 | 496 | empty | starts in the zone (x = 37.0, y = -32.6). A 31 m forward pass: not a back-pass |
+| 498 (10:46.5, US pressure) | OPP | 493 | 2 | 498 | empty | |
+| 501 (10:48.5, OPP pass) | OPP | 493 | 2 | 498 | (501, 10:48.5, 493) | 41 degrees from straight back: within 45. Before 501, `b_n` is 2 and `last_p` = 498 is after 493: it joins `pending`. It starts at x = 10.8, outside the zone, so it is not a build-up pass |
+| 506 (10:55.3, US recovery) | US | none | 0 | 498 | (501, 10:48.5, 493) | see below |
+
+**506.** The clock: 10:55.3 is not after 10:48.5 + 8 = 10:56.5, so 501 stays. The recovery is a controlling event by the team that does not hold the ball, so `holder` = US and the build-up registers are cleared. It is our regain. Position: x = 1.4 is in their half (`x >= 0`), true. The frame has six of our players past x = 1.4, so the count is 6 and `>= 3` is true. The window is 6.8 s (the 8 s limit is inside the timer). The pair is (493, 501), nothing in `reported`. **Reported: true, clip 10:41.0 to 11:00.3.**
+
+The same as offline (true, clip 10:41.0 to 11:00.3). Notes:
+- **The edge is the same edge.** The regain is 1.4 m inside their half and the streaming guard is the same test as the offline one. A tagging error of that size could still move it across the line.
+- **When it is final.** After the clock passes 10:55.3, so at the next event with a later time (not in the table), or at the end of the half.
+- **`settled`** arrives at 10:56.5, 4 s before the clip ends at 11:00.3. The match is true, so `settled` tells the consumer nothing new here.
+
+### 7.2 Example 2: a regain well inside their half (Russia v Denmark, match 3788769, Russia as US)
+
+| after event (seq, time) | `holder` | `b_first` | `b_n` | `last_p` | `pending` | what happened |
+|---|---|---|---|---|---|---|
+| 47 (1:31.4, OPP pass) | OPP | 47 | 1 | none | empty | in the zone; goes back toward our goal, not toward theirs |
+| 49 (1:43.7, OPP pass) | OPP | 47 | 2 | none | empty | in the zone. 12 s after 47 and still the same possession |
+| 52 (1:44.5, OPP pass) | OPP | 47 | 2 | none | empty | in the zone. 0.9 m forward: not a back-pass |
+| 55 (1:45.4, OPP pass) | OPP | 47 | 2 | none | empty | in the zone. A long forward pass |
+| 56 (1:47.4, US pressure) | OPP | 47 | 2 | 56 | empty | |
+| 59 (1:47.9, OPP pass) | OPP | 47 | 2 | 56 | (59, 1:47.9, 47) | 44 degrees from straight back, just inside the 45 limit. `b_n` is 2 and `last_p` = 56 is after 47: joins `pending` |
+| 63 (1:50.2, US recovery) | US | none | 0 | 56 | (59, 1:47.9, 47) | see below |
+
+**63.** 1:50.2 is not after 1:47.9 + 8 = 1:55.9, so 59 stays. The recovery resets the build-up registers. Position: x = 11.2, true. Three of our players are clearly past it (x = 16.5, 20.0, 27.9): count 3, `>= 3` true. Window: 2.3 s. The pair is (47, 59). **Reported: true, clip 1:29.4 to 1:55.2.**
+
+The same as offline. Notes:
+- **The first build-up pass is 12 s before the second.** `b_first` stays 47 for the whole stretch: only a change of holder would clear it, and none happened. A rule that expired build-up passes after some seconds would lose this match; the semantics has none.
+- **44 degrees.** The guard is the same test as offline. Pass locations in StatsBomb are tagged by hand, so a 1 degree error would remove this match, as in the offline doc.
+- **`settled`** arrives at 1:55.9, after the clip ends at 1:55.2.
+
+### 7.3 What the real data adds, and does not
+
+- Both matches give the same answer streaming and offline, and the check in section 8 runs both (the interpreter and the streaming machine agree on truth, start, ending event and clip).
+- Neither example has a second regain, an unknown count or a tied timestamp, so the cases in section 6 are not seen on real data. Ten matches are true across all 51 Euro 2020 matches with 360 data (offline doc); only these two have been traced, and the 4 unknown ones have not.
+- Not measured: how long the hold-back delay is in real data. The tables show no event after the regain, and the sample is not in this checkout.
+
+## 8. Check in code
 
 `tests/test_press_trap_stream.py` holds a state machine for P01 only (the rules of 5.2 and 5.5, about 60 lines). It is not a compiler. It reads events one at a time and has no access to later ones.
 
-- The variants in sections 4 and 6 (each run), compared with `run_pattern` on truth, start event, ending event and clip. All agree.
+- The variants in sections 4 and 6, and the two real matches in section 7 (each run), compared with `run_pattern` on truth, start event, ending event and clip. All agree.
 - 1,500 random small matches (5 to 16 events: build-up passes, back-passes in and out of the zone, pressures, recoveries in and out of their half, our passes; times in half-second steps, so ties happen; random player counts ahead; the full view or a box). The final streaming answer equals the interpreter's on all 1,500. Most of the random matches have no match at all (33 have one: 29 true and 4 unknown), so this is a regression check on the control logic and not a measure of coverage.
 - The zone and pass-angle tests are written again in the test file, not imported, so a mistake in either shows up as a disagreement. The player-count range uses rectangular visible areas only.
 - What it does not cover: the tie hold-back (it is fed in order), tracking sources and the frame buffer, unknown members in a list, more than one period, and the second half's mirrored orientation.
 
-## 8. For the team to decide
+## 9. For the team to decide
 
 1. **4.7 and ties.** 4.7 says a match is reported at its last step and, in its last bullet, that an event is not final until the clock passes its `t`. Section 5.5 resolves this by reporting at release, after the clock has passed. Proposed edit to 4.7: say that explicitly.
 2. **`settled` and provisional unknowns.** An unknown match can be replaced for up to the window (8 s after the back-pass here). Proposed: add `settled` as a third kind of output in 4.7.
