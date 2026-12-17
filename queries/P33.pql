@@ -1,0 +1,29 @@
+-- P33 successful counterpress (holdout; written once, 2026-12-17)
+--
+-- Source: "A successful counterpress was hence labelled whereby a team applied
+-- a sustained pressure which forced a change in possession (won the ball back)
+-- within 6 s of losing possession in the opposition's final third."
+-- (Peters, Parmar, Davies, James, Int. J. Performance Analysis in Sport, 2026)
+--
+-- Choices:
+--   * losing possession = an open-play change of holder (turnover in
+--     lib/events.pql), taken at the event where the opponent gets the ball
+--   * "in the opposition's final third" = that event is in the third nearest
+--     their goal (AttThird@US)
+--   * "sustained pressure" is not defined in this sentence, so it is read as at
+--     least two pressures by us (a placeholder)
+--   * "won the ball back" = a regain by us (lib/events.pql: recovery,
+--     interception or won tackle), within 6 s of the loss by the game clock
+--
+-- Needs from the language: a named definition for the turnover, a repeated
+-- step with a minimum, a zone by role, a game-clock window.
+
+INCLUDE lib/events.pql;   -- turnover(e), regain(e)
+
+PATTERN successful_counterpress ON match M:
+  l : turnover(team = OPP);
+  p : pressure(team = US){2,};
+  r : regain(team = US)
+  WHERE l.location IN AttThird@US
+    AND gameclock(r) - gameclock(l) <= 6s
+  RETURN clip(l.t, r.t);

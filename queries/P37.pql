@@ -1,0 +1,42 @@
+-- P37 end of an offensive transition (holdout; written once, 2026-12-17)
+--
+-- Source: "In detail, the playing phase of offensive transition shifted to
+-- controlled possession whenever the team gaining possession executed either
+-- two consecutive backward passes or two actions while all 10 opposing players
+-- were positioned behind the ball."
+-- (Forcher, Forcher, Altmann, Woll, Int. J. Sports Science & Coaching, 2026)
+--
+-- Choices:
+--   * the team gaining possession = us, from an open-play change of holder
+--     (turnover, lib/events.pql); both cases are inside that possession
+--   * the two cases are two patterns in this file, one per "or"
+--   * "backward" = the pass ends nearer our own goal than it starts
+--     (end x below start x)
+--   * "consecutive" = no other pass by us between the two
+--   * "all 10 opposing players" = the 10 players of theirs who are not the
+--     goalkeeper (the sentence says 10, not who)
+--   * "behind the ball" is read from their side: nearer their own goal than the
+--     ball (x at least the ball's x)
+--   * "two actions" = two events by us, each while that holds at its own time
+--   * on 360 frames unseen players make the count a range, so the second
+--     pattern can be unknown
+--
+-- Needs from the language: two patterns in one file, a negation between two
+-- bound events, a count over a filtered set at an event's time.
+
+INCLUDE lib/events.pql;   -- turnover(e)
+
+PATTERN controlled_by_backward_passes ON match M WITHIN POSSESSION:
+  g  : turnover(team = US);
+  p1 : pass(team = US, end_location.x < location.x);
+  p2 : pass(team = US, end_location.x < location.x)
+  WHERE NOT EXISTS z : pass(team = US) BETWEEN p1.t AND p2.t
+  RETURN clip(g.t, p2.t);
+
+PATTERN controlled_by_deep_opposition ON match M WITHIN POSSESSION:
+  g  : turnover(team = US);
+  a1 : event(team = US);
+  a2 : event(team = US)
+  WHERE count(players(OPP, a1.t) WHERE NOT keeper AND x >= ball(a1.t).x) >= 10
+    AND count(players(OPP, a2.t) WHERE NOT keeper AND x >= ball(a2.t).x) >= 10
+  RETURN clip(g.t, a2.t);

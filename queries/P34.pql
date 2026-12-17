@@ -1,0 +1,34 @@
+-- P34 sustained pressure (holdout; written once, 2026-12-17)
+--
+-- Source: "Therefore, all passes within a 6-s window following a possession
+-- loss were analysed and where the proportion of pressured passes was greater
+-- than or equal to 50%, a sustained pressure was labelled."
+-- (Peters, Parmar, Davies, James, Int. J. Performance Analysis in Sport, 2026)
+--
+-- Choices:
+--   * possession loss = our open-play loss, taken at the event where the
+--     opponent gets the ball (turnover, lib/events.pql)
+--   * the passes are the opponent's passes in the 6 s after that event (the
+--     sentence does not say whose passes)
+--   * a pass is "pressured" when one of our pressures happens in the 1 s before
+--     it (placeholder: StatsBomb's own under-pressure flag is not a stored
+--     field, D-021)
+--   * at least half: twice the pressured passes is at least all the passes
+--   * the 6 s window is measured by each pass's own time minus the loss's time
+--     (the filter inside count cannot call gameclock on a list element; a
+--     syntax fix made after the first check, same intent)
+--   * the match is the loss and its window; one result per loss
+--
+-- Needs from the language: a count over a filtered list of events, a test over
+-- a second list inside that filter, and arithmetic on counts.
+
+INCLUDE lib/events.pql;   -- turnover(e)
+
+PATTERN sustained_pressure ON match M WITHIN POSSESSION:
+  l : turnover(team = OPP);
+  q : pass(team = OPP)+ AFTER l;
+  p : pressure(team = US)* AFTER l
+  WHERE 2 * count(q WHERE t - l.t <= 6s
+                      AND EXISTS e IN p WHERE (e.t <= t AND t - e.t <= 1s))
+        >= count(q WHERE t - l.t <= 6s)
+  RETURN clip(l.t, l.t + 6s);

@@ -1,0 +1,30 @@
+-- P35 concession after a possession loss (holdout; written once, 2026-12-17)
+--
+-- Source: "The prevention of counter attacking opportunities was split into two
+-- labels: 1) the concession of territory or final third entries within 15 s of
+-- possession loss and 2) shot concession within 20 s of possession loss"
+-- (Peters, Parmar, Davies, James, Int. J. Performance Analysis in Sport, 2026)
+--
+-- Choices:
+--   * possession loss = our open-play loss, taken at the event where the
+--     opponent gets the ball (turnover, lib/events.pql)
+--   * "concession of territory or final third entries" = an event by the
+--     opponent in our final third (DefThird@US) within 15 s of the loss, by the
+--     game clock. "Territory" is not defined, so it is read the same way
+--   * the entry may follow a loss that was already inside that third; the
+--     sentence does not say otherwise
+--   * shot concession = a shot by the opponent within 20 s of the loss
+--   * the two labels are one pattern with an "or", and the match is the first
+--     event that meets either
+--
+-- Needs from the language: a game-clock window, a zone by role, an "or" over
+-- two kinds of event.
+
+INCLUDE lib/events.pql;   -- turnover(e)
+
+PATTERN concession_after_loss ON match M:
+  l : turnover(team = OPP);
+  c : event(team = OPP)
+  WHERE (c.location IN DefThird@US AND gameclock(c) - gameclock(l) <= 15s)
+     OR (c.type = shot AND gameclock(c) - gameclock(l) <= 20s)
+  RETURN clip(l.t, c.t);

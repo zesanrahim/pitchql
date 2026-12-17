@@ -1,0 +1,36 @@
+-- P36 offensive transition (holdout; written once, 2026-12-17)
+--
+-- Source: "They started with a gain of possession (with a minimum of one
+-- successful on ball action, e.g. pass) of the defending team during open play
+-- and ended whenever the ball got out of play, gameplay was interrupted (e.g.
+-- foul, offside), the opposing team regained the ball, or the phase of play
+-- switched to a controlled possession (offensive play)."
+-- (Forcher, Forcher, Altmann, Woll, Int. J. Sports Science & Coaching, 2026)
+--
+-- Choices:
+--   * start = an open-play change of holder to us (turnover, lib/events.pql)
+--   * "a minimum of one successful on-ball action" = one completed pass by us
+--     after it
+--   * the end is the first of: a foul, a pass that goes out or is offside (by
+--     outcome), or the opponent regaining the ball (their turnover)
+--   * the fourth end, the switch to controlled possession, is defined by the
+--     next sentence of the paper (P37), so it is not repeated here; a
+--     transition that really ended that way is returned until a later end
+--   * a transition with no end event in the match is not returned
+--
+-- Needs from the language: "the first of several endings" written as a
+-- negation over the same test between the start and the end.
+
+INCLUDE lib/events.pql;   -- turnover(e)
+
+DEFINE ends_transition(x) AS
+     x.type = foul
+  OR (x.type = pass AND x.outcome IN {out, offside})
+  OR (x.team = OPP AND turnover(x));
+
+PATTERN offensive_transition ON match M:
+  g : turnover(team = US);
+  a : pass(team = US, outcome = succeeded);
+  e : event(ends_transition(e))
+  WHERE NOT EXISTS z : event(ends_transition(z)) BETWEEN g.t AND e.t
+  RETURN clip(g.t, e.t);

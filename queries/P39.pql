@@ -1,0 +1,29 @@
+-- P39 ratio of attackers to defenders (holdout; written once, 2026-12-17)
+--
+-- Source: "The attacking team had a greater or equal number of players,
+-- compared to the defending team, between the ball and the opponent's goal line
+-- as long as the number of active defenders was less than 5"
+-- (Kim, James, Parmar, Ali, Vucković, Int. J. Performance Analysis in Sport,
+-- 2019, p. 306)
+--
+-- Choices:
+--   * it is checked at each event by us, at that event's time
+--   * "between the ball and the opponent's goal line" = x above the ball's x
+--     (we attack towards +x)
+--   * attackers: our players there; defenders: their players there who are not
+--     the goalkeeper (the sentence does not say whether the goalkeeper counts)
+--   * "active defenders" is explained only in the paper's next paragraph, so
+--     here it is the same set as the defenders compared: their players between
+--     the ball and their goal line
+--   * on 360 frames unseen players make both counts ranges, so the answer can be
+--     unknown; on tracking all players are seen
+--
+-- Needs from the language: two counts over filtered sets compared with each
+-- other, the ball's position at an instant.
+
+PATTERN attackers_vs_defenders ON match M:
+  e : event(team = US)
+  WHERE count(players(US, e.t) WHERE x > ball(e.t).x)
+        >= count(players(OPP, e.t) WHERE NOT keeper AND x > ball(e.t).x)
+    AND count(players(OPP, e.t) WHERE NOT keeper AND x > ball(e.t).x) < 5
+  RETURN instant(e.t);
