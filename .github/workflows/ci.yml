@@ -36,6 +36,11 @@ jobs:
           curl -sSfL --retry 3 -o data/statsbomb/events_3795506.json "$BASE/events/3795506.json"
           curl -sSfL --retry 3 -o data/statsbomb/360_3795506.json    "$BASE/three-sixty/3795506.json"
           curl -sSfL --retry 3 -o data/statsbomb/matches_55_43.json  "$BASE/matches/55/43.json"
+          # Two more matches, for tests/test_press_trap_real.py (traced by hand in docs/press_trap_offline.md).
+          for id in 3788770 3788769; do
+            curl -sSfL --retry 3 -o data/statsbomb/events_$id.json "$BASE/events/$id.json"
+            curl -sSfL --retry 3 -o data/statsbomb/360_$id.json    "$BASE/three-sixty/$id.json"
+          done
 
       # Metrica sample game 1 (about 65 MB, public sample). Without it the Metrica loader tests are skipped.
       # The IDSSE tests stay skipped here: its tracking file is 418 MB.
