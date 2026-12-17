@@ -1,6 +1,6 @@
 # PitchQL
 
-Course project (Carleton University). Team: Zesan Rahim, Kieran Aston, Bashir Kadri.
+Course project (Carleton University). Team: Zesan Rahim, Kieran Aston, Bashir Kadri, Kevin Ngeleka.
 Repo: https://github.com/zesanrahim/pitchql
 
 Sub-project P3-a1 of the CARDS research program (El-Roby, "From Pixels to Decisions"): language design and formal semantics for a declarative query language that finds tactical patterns in soccer data.

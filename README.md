@@ -2,7 +2,9 @@
 
 A declarative query language for tactical patterns in soccer data, with a formal semantics and a naive reference interpreter. Course project (COMP 5118, Carleton University). It is sub-project P3-a1 of the CARDS research program ("From Pixels to Decisions").
 
-A pattern such as the press-trap, *"opponent builds up on the left, our press forces a back-pass, and within eight seconds we regain possession in their half with at least three players ahead of the ball"*, is written as:
+Team: Zesan Rahim, Kieran Aston, Bashir Kadri, Kevin Ngeleka.
+
+A pattern such as the press-trap, *"opponent builds up on the left, our press forces a back-pass, and within eight seconds we regain possession in their half with at least three players ahead of the ball"*, is written as (`queries/P01.pql`):
 
 ```
 PATTERN left_press_trap ON match M:
@@ -31,6 +33,8 @@ python3 -m pitchql run queries/P22.pql --source metrica
 python3 -m pitchql run queries/P14.pql --source idsse
 ```
 
+The `run` examples need the data downloaded first (see Data below).
+
 `run` options: `--source statsbomb|metrica|idsse`, `--match ID`, `--us home|away|both`, `--include LIB`, `--limit N`.
 
 ## Data
@@ -39,7 +43,7 @@ Nothing is stored in the repo (`data/` is git-ignored). Download commands:
 
 | source | what | commands |
 |---|---|---|
-| StatsBomb open data | events and 360 frames, Euro 2020 | `docs/loader_statsbomb.md` |
+| StatsBomb open data | events and 360 frames, one sample match (Euro 2020 final) | `docs/loader_statsbomb.md` |
 | Metrica sample data | Sample Game 1: events and 25 Hz tracking (anonymised) | `docs/loader_tracking.md` |
 | IDSSE (DFL) | Köln v Bayern 2022/23: events and 25 Hz tracking (418 MB) | `docs/loader_tracking.md` |
 
@@ -52,7 +56,8 @@ Nothing is stored in the repo (`data/` is git-ignored). Download commands:
 | `queries/P01.pql` … `P32.pql`, `queries/lib/` | every corpus pattern in PitchQL, with a header listing each choice made |
 | `pitchql/` | parser and type checker (`syntax.py`, `types.py`), evaluator (`evaluate.py`), loaders |
 | `docs/interpreter.md` | how the interpreter works, the choices it made, the status of every query |
-| `docs/press_trap_offline.md`, `docs/press_trap_streaming.md` (PR #24) | the press-trap worked by hand, offline and streaming |
+| `docs/press_trap_offline.md`, `docs/press_trap_streaming.md` | the press-trap worked by hand, offline and streaming |
+| `docs/scoring.md`, `docs/holdout_results.md`, `docs/handcheck_tracking.md` | evaluation: label scores, the holdout set, the hand check of tracking results |
 | `docs/definitions.md` | three published definitions of a cross, compared on the same data |
 | `baselines/` | the same patterns in pandas, SQL `MATCH_RECOGNIZE` and FlinkCEP, with size counts |
 | `scripts/` | corpus check, query runner, size counts, definition comparison |
