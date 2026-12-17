@@ -28,11 +28,11 @@ Per-question status is tracked in `docs/feedback.md`. This page gives the short 
 - **Costs:**
   - A second mapping for events and tracking, plus coordinate flips (semantics 1.6).
   - About 400 MB of XML tracking per match.
-  - IDSSE event times are late and noisy (about 0.45 s early after the fit; 4 m or more of error for patterns that read tracking at an event's time, 1.7).
+  - IDSSE event times are late and noisy (about 0.45 s early on the sample; 4 m or more of error for patterns that read tracking at an event's time, 1.7).
   - IDSSE has no Pressure, Carry, Ball Receipt or Dribble events, so these are derived from tracking (D-019).
 - **Caveat:** D-001 is still marked proposed. Zesan and Bashir have not confirmed it.
 
 ### Other changes
-- **Corpus:** 32 patterns (`corpus/corpus_2.yaml` v0.3.0, P01-P32), down from 44 in the first corpus. This is the only one below the program's 30-50 range, which the proposal already noted.
+- **Corpus:** 32 patterns (`corpus/corpus_2.yaml` v0.3.0, P01-P32), down from 44 in the first corpus. 32 is below the program's 30-50 range only at the low end of our own 30-35 plan; the proposal already noted this.
 - **Tracking patterns have no labels.** Only the event patterns (about 11) can be scored against StatsBomb labels. Tracking patterns are checked by hand on sampled matches.
 - **Speed is computed from positions,** not taken from IDSSE's own speed field, so both sources mean the same and the check stays independent (D-025).
