@@ -1,5 +1,7 @@
 # Reviewer feedback to address
 
+Short answers and the list of changes from the proposal: `docs/response_to_reviewers.md`.
+
 Feedback on our proposal. Tick when answered, and note where.
 
 | # | Area | Question | Status |

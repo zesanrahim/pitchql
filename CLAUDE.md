@@ -8,8 +8,8 @@ Sub-project P3-a1 of the CARDS research program (El-Roby, "From Pixels to Decisi
 ## Goal
 Deliver:
 1. A written formal semantics (data model, type system, abstract syntax, semantics) for a language covering 90%+ of a corpus of 30-35 tactical patterns.
-2. A naive reference interpreter over StatsBomb events and 360 freeze frames, plus 2-3 tracking predicates on IDSSE and Metrica data.
-3. A 2-D overhead animation viewer with step-through controls and a visible-area window.
+2. A naive reference interpreter over StatsBomb events and 360 freeze frames, plus 2-3 tracking predicates on IDSSE and Metrica data (IDSSE added after the proposal, D-001).
+3. (Backlog, only if the core work is done; moved on the professor's advice, see `docs/response_to_reviewers.md`) A 2-D overhead animation viewer with step-through controls and a visible-area window.
 4. The "press-trap" example from the program document, fully worked and executed, with offline and streaming execution sketched by hand.
 
 ## Official P3-a1 spec (from `Sports_Analytics_Program.pdf`, Project 3, Stage 1 "start now")
