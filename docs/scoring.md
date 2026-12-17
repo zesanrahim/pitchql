@@ -2,7 +2,7 @@
 
 Seven corpus queries have a provider label (`provider_label` in `corpus/corpus_2.yaml`). The other 25 have none and cannot be scored this way (tracking queries: see the hand check).
 
-Reproduce: `python3 scripts/score_labels.py` (needs `data/statsbomb` with events and 360 files for the matches, see `docs/loader_statsbomb.md`; about 3 min for all 51 matches on 4 cores).
+Reproduce: `python3 scripts/score_labels.py --out dis.json`, then `python3 scripts/trace_disagreements.py dis.json` for the traced causes below (about 1 min more) (needs `data/statsbomb` with events and 360 files for the matches, see `docs/loader_statsbomb.md`; about 3 min for all 51 matches on 4 cores).
 
 ## Setup
 
@@ -47,25 +47,31 @@ One tournament: read the ratios as a check on the queries, not as a measure of t
 ### P03 counterattack (169 labelled; 1,030 extra, 84 missed)
 
 - **The extras are a different definition, not a bug.** The query is geometric (direct, 15.75 m or more upfield, from outside the attacking third). StatsBomb's `From Counter` is the annotator's judgement of how the possession began. Of the 1,030 extras, 456 are labelled `Regular Play`, 210 `From Throw In`, 110 `From Free Kick`, 96 `From Keeper`, 81 `From Goal Kick`, 41 `From Corner`, 22 `From Kick Off`, 13 `Other` and 1 `From Counter`. Direct play after a turnover is common; only some of it is called a counter. So the query describes "a fast direct attack", not "StatsBomb's counter".
-- **The first 15 misses, each traced** (on the 9-match pass, where 15 of 28 were missed; the other 69 misses on the full set are not traced; I re-ran the query with one test removed at a time: dropping the attacking-third test recovers none, dropping directness recovers 11 of the original 17, dropping the distance test recovers 1):
-  1. **Directness too low inside the labelled possession (6):** 0.51 to 0.74 (3788741 #32, 3788741 #130, 3788743 #97, 3788746 #21, 3788747 #62, 3788744 #126). These are real disagreements on the threshold. #126 misses by 0.01.
-  2. **Our possession is longer than StatsBomb's (7):** under `WITHIN POSSESSION` the list `m` runs to the end of *our* possession (4.6), which ends only when the other team takes the ball. StatsBomb also ends a possession at a stoppage or restart, even if the same team keeps the ball. So `m` carries on into the next StatsBomb possession (up to 30 more events) and the direct start is diluted to 0.14 to 0.73 (3795506 #56, 3788742 #22, 3788743 #67, 3788744 #28, 3788744 #56, 3788745 #85, 3788746 #156). This is a unit mismatch between the two possession definitions, and it also affects every `WITHIN POSSESSION` query scored by possession.
-  3. **The turnover event is not counted in the distance (1):** 3788744 #3. The whole possession gains 26.1 m, but `m` comes after `t`, and `t` is itself a 11.7 m pass, so `m` gains 14.4 m, under 15.75 m.
-  4. **No turnover by our rule (1):** 3788748 #129. Our own foul-won and carry came just before the interception, so our possession model already had us holding the ball (1.8): no change of holder.
+- **All 84 misses, traced** (`scripts/trace_disagreements.py`, full 51 matches). For each missed possession I took our moves inside StatsBomb's possession and re-ran the query with one test relaxed at a time. Four causes, no overlap:
+  1. **Our possession is longer than StatsBomb's (46).** The moves inside StatsBomb's possession pass all three tests, but under `WITHIN POSSESSION` the list `m` runs to the end of *our* possession (4.6), which ends only when the other team takes the ball. StatsBomb also ends a possession at a stoppage or restart, so `m` carries on into the next StatsBomb possession and the direct start is diluted. This is a unit mismatch between the two possession definitions, and it also affects every `WITHIN POSSESSION` query scored by possession.
+  2. **Below the threshold inside StatsBomb's own possession (25).** 23 have directness under 0.75 and 2 have a forward gain under 15.75 m. These are real disagreements on the thresholds.
+  3. **The query's tests are applied differently from the label's possession (12).** In 8 the turnover event's own move is not counted (`m` comes after `t`), so directness or distance falls short (relaxing the distance test recovers 4, the directness test 4). In 3 the turnover is in our attacking third, which the query excludes. In 1 no single test is the cause (3788776 #141, found only with all three relaxed).
+  4. **No turnover by our rule (1).** Our possession model already had us holding the ball (1.8), so there is no change of holder.
+
 
 ### P19 through ball (345 labelled; 1,293 + 14,988 found)
 
 - **Definite answers are mostly wrong.** Only 56 of 1,293 are labelled. The query asks for a pass that starts behind their last line and ends beyond it. That includes any long ball: of the 1,237 false positives, 760 are high passes, 585 are 30 m or longer, and 653 failed. The label is an annotator's call that a pass splits the defence, and it is mostly ground or low passes into space.
 - **Unknown is the common answer (14,988).** The deepest defender is often outside the visible area, so the last line is a range. Recall counting unknown is 0.91: of the 345 labelled passes, 259 are unknown and 56 true. This is the 360 limit working as designed (1.5), not an error. It does mean the definite answers are of little use on 360 data.
-- **Missed (30 even counting unknown; 27 of them failed passes):** mostly short passes (0 to 23 m) that the query has as false. Not examined further.
+- **Missed (30 even counting unknown), all traced:** every one starts behind their last line and none ends beyond it (tested by relaxing one half of the query at a time). 27 are failed passes and 29 are 23 m or shorter. The annotator calls these through balls although the pass stops short of the line. The query asks for a crossing of the line, so these are a definition difference, not an error.
 
 ### P20 shot assist (833 labelled; 832 found, 25 extra, 1 missed)
 
-On the 9-match pass all 5 extras had the same shape (the other 20 on the full set are not examined): the receiver keeps the ball (or loses and wins it back), dribbles, and shoots 7 to 10 s later, so the pass is not the one StatsBomb links to the shot (`key_pass_id` differs). Three are in `docs/interpreter.md` (#1271, #2075, #2638). The other two are 3788741 #904 and 3788743 #1888. Requiring the shot to follow within a few seconds, or the ball to stay with the receiver, would remove them. The query was not changed. The 1 miss (3788766 #1150) is a labelled assist that is a *failed* pass; the query asks for a successful one.
+All 25 extras, traced on the full 51 matches (the shot is the one our query paired with the pass): **StatsBomb links no assist to any of those 25 shots** (no `key_pass_id` at all), so they are passes before a shot that the label does not call an assist. Four shapes:
+- **11: the receiver is fouled and the free kick is taken as a shot 48 to 178 s later.** In our model the team still holds the ball, so it is one possession; StatsBomb starts a new one at the free kick (the same unit mismatch as P03). Includes #2075 (match 3795506) in `docs/interpreter.md`.
+- **10: a duel, block, dribbled-past or miscontrol event comes between the pass and a shot 1 to 10 s later** (for example #2638 in match 3795506 and 3788741 #904).
+- **2: the receiver wins a foul and shoots within 10 s** (#1271 in match 3795506 and 3788743 #1888).
+- **2: a carry or dribble, then the shot within 10 s.**
+(An earlier version of this note said `key_pass_id` differs; it is absent on all 25.) Requiring the shot to follow within a few seconds, or the ball to stay with the receiver, would remove all 25. The query was not changed. The 1 miss (3788766 #1150) is a labelled assist that is a *failed* pass; the query asks for a successful one.
 
 ### P07 switch of play (1,622 labelled; 16 missed)
 
-All 16 misses cross exactly 34.0 m of width (on the 9-match pass: 3788748 #1232 and #3242); the query says "more than 34 m", the label seems to use 34 m or more (not confirmed). A tie at the boundary: change `>` to `>=` if the corpus sentence allows it (check the source wording first).
+All 16 misses, on the full 51 matches, cross exactly 34.0 m of width. That is exactly 40 StatsBomb units, half of the 80-unit pitch. The StatsBomb specification says two things: "more than 40 yards of the width" (the sentence in our corpus) and "at least 50% of the pitch vertically" (the attribute's description in the Pass table). The label counts a tie, our sentence does not. The query follows its source sentence (`>`). This is a team decision, not an error: keep `>` and report the 16 as boundary cases, or switch to `>=` and cite the second sentence. Not changed.
 
 ## What to do with it
 
@@ -73,5 +79,6 @@ All 16 misses cross exactly 34.0 m of width (on the 9-match pass: 3788748 #1232 
 - Decide on passes and on StatsBomb's narrower turnover for P02 (findings 3 and 4).
 - P19: keep the definition, but write in the report that on 360 data it is mostly unknown, and that it is far wider than the human label.
 - P03: report that it measures a fast direct attack. Do not claim it reproduces `From Counter`. Decide whether `m` should stop at a stoppage (finding 2) and whether the turnover's own move counts towards the distance (finding 3).
-- P20 and P07: small query edits above, if the team agrees.
-- Not done: other tournaments (only Euro 2020 was scored), and tracing the 69 further P03 misses and the 20 further P20 extras on the full set.
+- P20 and P07: not changed. P20: the 25 extras are all a pass before a shot that StatsBomb does not call an assist; P07: the 16 misses are a tie at the boundary. Both are team decisions (above).
+- Not changed anywhere: no query was edited to fit its label (independence rule). Every decision above changes what a query means, so it goes to the team.
+- Not done: other tournaments (only Euro 2020 was scored). Every disagreement in the table is now traced, except P02's 2,932 misses and 1,871 extras, which are explained by cause (findings 1 to 4) with counts for some but not traced one by one.

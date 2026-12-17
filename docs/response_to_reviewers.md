@@ -34,5 +34,5 @@ Per-question status is tracked in `docs/feedback.md`. This page gives the short 
 
 ### Other changes
 - **Corpus:** 32 patterns (`corpus/corpus_2.yaml` v0.3.0, P01-P32), down from 44 in the first corpus. The proposal planned 30-35, at the low end of the program's 30-50.
-- **Tracking patterns have no labels.** Only the event patterns (about 11) can be scored against StatsBomb labels. Tracking patterns are checked by hand on sampled matches.
+- **Tracking patterns have no labels.** Only 7 of the 32 corpus patterns (P02, P03, P06, P07, P19, P20, P32) have a StatsBomb label and can be scored against it; P06 and P32 agree with their labels by construction, so 5 are informative (`docs/scoring.md`). The "about 11 of 44" in our proposal was counted on the earlier 44-pattern corpus. Tracking patterns are checked by hand on sampled matches.
 - **Speed is computed from positions,** not taken from IDSSE's own speed field, so both sources mean the same and the check stays independent (D-025).
