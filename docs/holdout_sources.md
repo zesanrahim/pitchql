@@ -1,8 +1,8 @@
-# Holdout sources: excerpts for checking (P33-P39)
+# Holdout sources: excerpts for checking (P33-P40)
 
 Gathered 2026-12-17, after the freeze date (2026-12-13). For each pattern: the corpus sentence, the source, and the passage around it as printed by the source. The passages were copied from the full-text pages (fetched with a web scraper on 2026-12-17) and the script confirmed that each corpus sentence appears **exactly once** in its source text, apart from straight versus curly quotation marks. Bold marks the corpus sentence. Table and figure markup was removed.
 
-**Status:** all seven patterns were reviewed and confirmed by Kieran on 2026-12-17. Each corpus sentence was checked against its source text by script: it appears exactly once (the Kim et al. 2019 sentence was checked against the library copy, which is kept locally and not committed).
+**Status:** P33-P39 were reviewed and confirmed by Kieran on 2026-12-17; P40 was added the same day at Kieran's request, noting that it is not very specific. Each corpus sentence was checked against its source text by script: it appears exactly once (the Kim et al. 2019 sentence was checked against the library copy, which is kept locally and not committed).
 
 **How to confirm:** open the URL, find the bold sentence, and check that the corpus sentence matches and that the paraphrase in `corpus/corpus_2.yaml` says what the sentence says. The notes under each pattern list the points most likely to be wrong.
 
@@ -14,8 +14,9 @@ Gathered 2026-12-17, after the freeze date (2026-12-13). For each pattern: the c
 | Forcher et al. 2026 | Leander Forcher, Leon Forcher, Stefan Altmann, Alexander Woll | The strategy tradeoff between risk and reward in soccer: Expected ball gain and expected possession value in Bundesliga | International Journal of Sports Science & Coaching | 2026-10 (online date in the publisher page metadata) | 10.1177/17479541251389831 | https://journals.sagepub.com/doi/full/10.1177/17479541251389831 |
 | Fernandez-Navarro et al. 2020 | Javier Fernandez-Navarro, Carlos Ruiz-Ruiz, Asier Zubillaga, Luis Fradua | Tactical Variables Related to Gaining the Ball in Advanced Zones of the Soccer Pitch: Analysis of Differences Among Elite Teams and the Effect of Contextual Variables | Frontiers in Psychology | 2020-01-21 | 10.3389/fpsyg.2019.03040 | https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2019.03040/full |
 | Kim et al. 2019 (IJPAS) | Jongwon Kim, Nic James, Nimai Parmar, Besim Ali, Goran Vučković | Determining unstable game states to aid the identification of perturbations in football | International Journal of Performance Analysis in Sport, 19(3), 302-312 | 2019-04-14 | 10.1080/24748668.2019.1602439 | https://doi.org/10.1080/24748668.2019.1602439 (paywalled; read via library access) |
+| Tweedale 2022 (Coaches' Voice) | Ali Tweedale | Third-man runs: football tactics explained | The Coaches' Voice (online coaching article) | 2022-01-13 | none | https://learning.coachesvoice.com/cv/third-man-runs-football-tactics-explained-gasperini-guardiola/ |
 
-The Peters, Forcher 2026 and Fernandez-Navarro pages are open full text; the Kim et al. 2019 paper is paywalled and was read through library access. Retrieved 2026-12-17. Source type in the corpus: `paper`.
+The Peters, Forcher 2026 and Fernandez-Navarro pages are open full text; the Kim et al. 2019 paper is paywalled and was read through library access. Retrieved 2026-12-17. Source type in the corpus: `paper`, except P40 (`coaching_writing`).
 
 ## P33: successful counterpress
 
@@ -98,3 +99,17 @@ The Peters, Forcher 2026 and Fernandez-Navarro pages are open full text; the Kim
 - *Penalty Box Possession:* "Having possession of the ball inside the penalty area with the possibility to shoot, pass or dribble". Overlaps the penalty-area entry pattern (P38), and "the possibility to" is not testable.
 - *Successful Cross:* defined by outcomes that need a judgement of the chance of scoring.
 - *Successful Shot:* "A shot toward opposition's goal having a possibility of scoring a goal regardless of result". Any shot would match.
+
+## P40: third-man run
+
+- **Source:** Ali Tweedale, "Third-man runs: football tactics explained", The Coaches' Voice, published 2022-01-13. https://learning.coachesvoice.com/cv/third-man-runs-football-tactics-explained-gasperini-guardiola/
+- **Corpus fields:** `source.type: coaching_writing`, `retrieved: 2026-12-17`, `data_model: events_and_tracking`, `split: holdout`
+- **Paraphrase in the corpus:** Two players of the same team exchange passes. A third player then makes an off-the-ball run into space and receives the ball.
+
+> d on January 13 2022 Powered by ! **What is a third-man run?** Progressing the ball forward is one of the simplest but most important tasks a football coach faces. The third-man run is one of the most prominent mechanisms used to break lines and achieve this. **A third-man run happens when the team in possession attracts an opponent towards the ball. Two players exchange passes before a third makes an off-the-ball run into space to receive.** Third-man runs are therefore crucial to finding a player in a better position who cannot be found with a direct pass. Third-man runs can help create a numerical advantage where there was previously a two-on-two. Building overloads relies on co-ordination between teammates, as well as good timing of passes and movement. Players
+
+**Check:**
+- The sentence appears exactly once on the page (checked by script).
+- **Not very specific, as you said.** There are no distances or time limit, "into space" is not defined, "exchange passes" is ambiguous, and who passes to the third player is not said. The query will use placeholder numbers, listed in its header, as in the design patterns.
+- "Attracts an opponent" is intent and would be listed as not tested.
+- This is a coaching explainer, not a match report, so the proposal's "match-analysis" source is still missing. It is also the same publisher as the design pattern P16 (a different article).
