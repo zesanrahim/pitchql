@@ -8,7 +8,7 @@
 
 version: "0.4.0"
 freeze_date: "2026-12-13"
-patterns:  # 32 design patterns (P01-P32) and 8 holdout patterns (P33-P40, added 2026-12-17, after the freeze)
+patterns:  # 32 design patterns (P01-P32) and 7 holdout patterns (P33-P39, added 2026-12-17, after the freeze)
   - id: "P01"
     legacy_id: "P01"
     source:
@@ -915,7 +915,7 @@ patterns:  # 32 design patterns (P01-P32) and 8 holdout patterns (P33-P40, added
     split: "holdout"
     provider_label: null
     notes: >-
-      Depends on 'sustained pressure', which the paper defines in the sentence before it (P34).
+      Depends on 'sustained pressure', which the paper defines in the next entry (P34).
 
   - id: "P34"
     source:
@@ -938,40 +938,22 @@ patterns:  # 32 design patterns (P01-P32) and 8 holdout patterns (P33-P40, added
   - id: "P35"
     source:
       identifier: >-
-        10.52082/jssm.2023.707 (Forcher, Forcher, Altmann, Jekauc, Kempe; J. Sports Science & Medicine, 2023)
+        10.1080/24748668.2025.2473799 (Peters, Parmar, Davies, James; Int. J. Performance Analysis in Sport, 2026)
       type: "paper"
       retrieved: "2026-12-17"
     verbatim: >-
-      Accordingly, successful rest defense situations were defined as a ball regain in the following twelve seconds after the identified ball loss.
+      The prevention of counter attacking opportunities was split into two labels: 1) the concession of territory or final third entries within 15 s of possession loss and 2) shot concession within 20 s of possession loss
     paraphrase: >-
-      A ball loss by us is followed by a ball regain by us within 12 seconds.
-    concept: "successful rest defence"
-    constructs: [event_predicate, sequence, time_window]
+      After we lose possession, the opponent either enters our final third within 15 seconds or has a shot within 20 seconds.
+    concept: "concession after a possession loss"
+    constructs: [event_predicate, spatial_predicate, sequence, time_window]
     data_model: "events"
     split: "holdout"
     provider_label: null
     notes: >-
-      The paper identifies 'ball loss' elsewhere (not read here); we take it as a possession change against us.
+      'Concession of territory' is not defined; we read it as the opponent entering our final third. The sentence ends with a table reference in the source that was dropped.
 
   - id: "P36"
-    source:
-      identifier: >-
-        10.52082/jssm.2023.707 (Forcher, Forcher, Altmann, Jekauc, Kempe; J. Sports Science & Medicine, 2023)
-      type: "paper"
-      retrieved: "2026-12-17"
-    verbatim: >-
-      Unsuccessful rest defense situations were defined as an opposing shot on goal in the following twelve seconds after an identified ball loss.
-    paraphrase: >-
-      A ball loss by us is followed by a shot by the opponent within 12 seconds.
-    concept: "unsuccessful rest defence"
-    constructs: [event_predicate, sequence, time_window]
-    data_model: "events"
-    split: "holdout"
-    provider_label: null
-    notes: >-
-      Same ball-loss caveat as P35.
-
-  - id: "P37"
     source:
       identifier: >-
         10.1177/17479541251389831 (Forcher, Forcher, Altmann, Woll; Int. J. Sports Science & Coaching, 2026)
@@ -980,7 +962,7 @@ patterns:  # 32 design patterns (P01-P32) and 8 holdout patterns (P33-P40, added
     verbatim: >-
       They started with a gain of possession (with a minimum of one successful on ball action, e.g. pass) of the defending team during open play and ended whenever the ball got out of play, gameplay was interrupted (e.g. foul, offside), the opposing team regained the ball, or the phase of play switched to a controlled possession (offensive play).
     paraphrase: >-
-      An offensive transition starts when a team gains possession in open play and completes at least one successful on-ball action. It ends at the first of: the ball goes out of play, play is interrupted, the opponent regains the ball, or the phase switches to controlled possession (P38).
+      An offensive transition starts when a team gains possession in open play and completes at least one successful on-ball action. It ends at the first of: the ball goes out of play, play is interrupted, the opponent regains the ball, or the phase switches to controlled possession (P37).
     concept: "offensive transition"
     constructs: [event_predicate, sequence, negation, interval_predicate, possession_scope, nested_window]
     data_model: "events"
@@ -989,7 +971,7 @@ patterns:  # 32 design patterns (P01-P32) and 8 holdout patterns (P33-P40, added
     notes: >-
       Sentence begins with 'They', meaning the offensive transitions defined in the sentence before it. Ends on a disjunction of four conditions.
 
-  - id: "P38"
+  - id: "P37"
     source:
       identifier: >-
         10.1177/17479541251389831 (Forcher, Forcher, Altmann, Woll; Int. J. Sports Science & Coaching, 2026)
@@ -1005,9 +987,9 @@ patterns:  # 32 design patterns (P01-P32) and 8 holdout patterns (P33-P40, added
     split: "holdout"
     provider_label: null
     notes: >-
-      'All 10 opposing players' needs every opponent seen; on 360 frames this can be unknown. 'Backward' is not defined (we read it as toward their own goal).
+      'All 10 opposing players' needs every opponent seen; on 360 frames this can be unknown. 'Backward' is not defined (we read it as toward their own goal). Goalkeeper is not mentioned (10 players, so we read it as without the goalkeeper).
 
-  - id: "P39"
+  - id: "P38"
     source:
       identifier: >-
         10.3389/fpsyg.2019.03040 (Fernandez-Navarro, Ruiz-Ruiz, Zubillaga, Fradua; Frontiers in Psychology, 2020)
@@ -1025,20 +1007,20 @@ patterns:  # 32 design patterns (P01-P32) and 8 holdout patterns (P33-P40, added
     notes: >-
       The carry case needs the start outside and the end inside the area.
 
-  - id: "P40"
+  - id: "P39"
     source:
       identifier: >-
-        https://arxiv.org/abs/2603.28916 (Structural Pass Analysis in Football: Learning Pass Archetypes and Tactical Impact from Spatio-Temporal Tracking Data)
+        10.1080/24748668.2019.1602439 (Kim, James, Parmar, Ali, Vučković; Int. J. Performance Analysis in Sport, 19(3), 302-312, 2019, p. 306)
       type: "paper"
       retrieved: "2026-12-17"
     verbatim: >-
-      Intuitively, a defender is considered bypassed if the defender lies between the passer and the opponent’s goal along the attacking direction but ends up positioned behind the receiver after the pass.
+      The attacking team had a greater or equal number of players, compared to the defending team, between the ball and the opponent’s goal line as long as the number of active defenders was less than 5
     paraphrase: >-
-      A defender is bypassed by a pass if, when the pass starts, the defender is between the passer and the goal, and, after the pass, the defender is behind the receiver.
-    concept: "defender bypassed by a pass"
-    constructs: [event_predicate, spatial_predicate, kinematic_predicate, set_quantifier, interval_predicate]
-    data_model: "tracking"
+      At an instant, the attacking team has at least as many players between the ball and the opponent's goal line as the defending team, and the defending team has fewer than 5 active defenders.
+    concept: "ratio of attackers to defenders"
+    constructs: [spatial_predicate, set_quantifier, partial_visibility]
+    data_model: "events_360"
     split: "holdout"
     provider_label: null
     notes: >-
-      Positions are needed before and after the pass, so it needs tracking, not one 360 frame.
+      The paper's next paragraph says active defenders are the opposing players behind or in line with the ball. It does not say whether the goalkeeper counts. Positions of both teams are needed, so some players may be unseen on a 360 frame. The paper is paywalled; the sentence was read through library access.
