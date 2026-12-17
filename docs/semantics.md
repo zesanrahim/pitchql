@@ -2,7 +2,7 @@
 
 Plain-English rules first, symbols later. One decision per entry: what, why (and which corpus pattern forced it), what was rejected.
 
-**How to read the status labels.** Text from the team's earlier commits (1.1-1.3 as written, 1.6) stands as written. Anything marked **[PROPOSED by Kieran, to be approved]** is Kieran's working proposal and is not agreed with Zesan and Bashir. This covers 1.4, 1.7, the proposed edits inside 1.1-1.3, and decisions D-001 to D-022 in the decision log. Nothing marked proposed should be treated as settled until the team approves it. Edits made after Kieran's review of D-001 to D-034 are marked **[PROPOSED review edit]**.
+**How to read the status labels.** Text from the team's earlier commits (1.1-1.3 as written, 1.6) stands as written. Anything marked **[PROPOSED by Kieran, to be approved]** is Kieran's working proposal and is not agreed with Zesan and Bashir. This covers 1.4, 1.7, the proposed edits inside 1.1-1.3, and decisions D-001 to D-022 in the decision log. Edits made after Kieran's review of D-001 to D-034 are marked **[PROPOSED review edit]**. **Freeze:** every decision in the log (D-001 onward) now ends with "Confirmed by freeze." From the freeze, all of them are settled, and the older "proposed", "to be approved" and "team not yet confirmed" wording in each Status line and in the section text is history, not a current state.
 
 ## Open questions
 
