@@ -267,7 +267,7 @@ ball, true / false / unknown.
 
 ## Zesan: P09 to P16
 
-### P09 2-2 box rest-defence  (status: agreed)
+### P09 2-2 box rest-defence  (status: pending)
 
 **Source sentence:**
 
@@ -312,7 +312,7 @@ Needs from the language: lowest(n, x OF ...), filtering behind the ball,
 true/false/unknown over a frame, the built-in controlling(e).
 ```
 
-### P10 build-up attack  (status: agreed)
+### P10 build-up attack  (status: pending)
 
 **Source sentence:**
 
@@ -346,7 +346,7 @@ Choices:
 Needs from the language: WITHIN POSSESSION, {10,} repetition, possession(e).first.
 ```
 
-### P11 pressed sequence  (status: agreed)
+### P11 pressed sequence  (status: pending)
 
 **Source sentence:**
 
@@ -378,7 +378,7 @@ zones seen from the other team's side. The first event of the possession is
 found with possession(f).first; it is counted as a pass if it is one.
 ```
 
-### P12 cross  (status: agreed)
+### P12 cross  (status: pending)
 
 **Source sentence:**
 
@@ -414,7 +414,7 @@ Needs from the language: end_location on events, comparisons on coordinates,
 absolute value.
 ```
 
-### P13 set-piece attempt  (status: agreed)
+### P13 set-piece attempt  (status: pending)
 
 **Source sentence:**
 
@@ -446,7 +446,7 @@ Needs from the language: restart field, negation over possessions (none by
 the opponent of 3 s or more in between), time difference.
 ```
 
-### P14 run in behind  (status: agreed)
+### P14 run in behind  (status: pending)
 
 **Source sentence:**
 
@@ -480,7 +480,7 @@ must overlap the run (it starts before the run ends and ends after the run
 starts), which is the same as "at some frame of the run".
 ```
 
-### P15 run ahead of the ball  (status: agreed)
+### P15 run ahead of the ball  (status: pending)
 
 **Source sentence:**
 
@@ -518,7 +518,7 @@ line" are folded into the run's STATE (they must hold at every frame).
 run (3.2 has no `latest`), which differs when the ball is not at the carrier.
 ```
 
-### P16 press from a goal kick  (status: agreed)
+### P16 press from a goal kick  (status: pending)
 
 **Source sentence:**
 

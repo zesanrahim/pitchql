@@ -277,9 +277,8 @@ patterns:  # 32 patterns
     split: "design"
     checked_by:
       checker: "Zesan"
-      status: "agreed"
-      date: "2026-12-17"
-      note: "Relayed by the session user: the checker read the sentence and query and agrees. Entered by Claude Code, not by the checker."
+      status: "pending"
+      note: "Reset 2026-12-17. The earlier agreed entry was relayed, not entered by the checker. Zesan's draft readings (branch zesan/d064-checks-p09-p16, docs/checks_P09_P16.md, 2026-12-15) say P11, P13, P15 and P16 need a decision or header fix first, and nothing there is ticked."
     provider_label: null
     notes: >-
       Shape detection from point positions: needs tolerances for 'line' and
@@ -307,9 +306,8 @@ patterns:  # 32 patterns
     split: "design"
     checked_by:
       checker: "Zesan"
-      status: "agreed"
-      date: "2026-12-17"
-      note: "Relayed by the session user: the checker read the sentence and query and agrees. Entered by Claude Code, not by the checker."
+      status: "pending"
+      note: "Reset 2026-12-17. The earlier agreed entry was relayed, not entered by the checker. Zesan's draft readings (branch zesan/d064-checks-p09-p16, docs/checks_P09_P16.md, 2026-12-15) say P11, P13, P15 and P16 need a decision or header fix first, and nothing there is ticked."
     provider_label: null
     notes: >-
       Count threshold on repeated passes, plus an either-or end condition.
@@ -340,9 +338,8 @@ patterns:  # 32 patterns
     split: "design"
     checked_by:
       checker: "Zesan"
-      status: "agreed"
-      date: "2026-12-17"
-      note: "Relayed by the session user: the checker read the sentence and query and agrees. Entered by Claude Code, not by the checker."
+      status: "pending"
+      note: "Reset 2026-12-17. The earlier agreed entry was relayed, not entered by the checker. Zesan's draft readings (branch zesan/d064-checks-p09-p16, docs/checks_P09_P16.md, 2026-12-15) say P11, P13, P15 and P16 need a decision or header fix first, and nothing there is ticked."
     provider_label: null
     notes: >-
       Upper bound on a repeated event (at most 3 passes) combined with start
@@ -379,9 +376,8 @@ patterns:  # 32 patterns
     split: "design"
     checked_by:
       checker: "Zesan"
-      status: "agreed"
-      date: "2026-12-17"
-      note: "Relayed by the session user: the checker read the sentence and query and agrees. Entered by Claude Code, not by the checker."
+      status: "pending"
+      note: "Reset 2026-12-17. The earlier agreed entry was relayed, not entered by the checker. Zesan's draft readings (branch zesan/d064-checks-p09-p16, docs/checks_P09_P16.md, 2026-12-15) say P11, P13, P15 and P16 need a decision or header fix first, and nothing there is ticked."
     provider_label: null
     notes: >-
       Written in words, unlike StatsBomb's zone-based cross (Appendix 6, a
@@ -412,9 +408,8 @@ patterns:  # 32 patterns
     split: "design"
     checked_by:
       checker: "Zesan"
-      status: "agreed"
-      date: "2026-12-17"
-      note: "Relayed by the session user: the checker read the sentence and query and agrees. Entered by Claude Code, not by the checker."
+      status: "pending"
+      note: "Reset 2026-12-17. The earlier agreed entry was relayed, not entered by the checker. Zesan's draft readings (branch zesan/d064-checks-p09-p16, docs/checks_P09_P16.md, 2026-12-15) say P11, P13, P15 and P16 need a decision or header fix first, and nothing there is ticked."
     provider_label: null
     notes: >-
       Gives the boundary that StatsBomb's 'From Corner' (P06) leaves open: the
@@ -445,9 +440,8 @@ patterns:  # 32 patterns
     split: "design"
     checked_by:
       checker: "Zesan"
-      status: "agreed"
-      date: "2026-12-17"
-      note: "Relayed by the session user: the checker read the sentence and query and agrees. Entered by Claude Code, not by the checker."
+      status: "pending"
+      note: "Reset 2026-12-17. The earlier agreed entry was relayed, not entered by the checker. Zesan's draft readings (branch zesan/d064-checks-p09-p16, docs/checks_P09_P16.md, 2026-12-15) say P11, P13, P15 and P16 need a decision or header fix first, and nothing there is ticked."
     provider_label: null
     notes: >-
       SkillCorner does not publish its speed, duration or distance thresholds
@@ -479,9 +473,8 @@ patterns:  # 32 patterns
     split: "design"
     checked_by:
       checker: "Zesan"
-      status: "agreed"
-      date: "2026-12-17"
-      note: "Relayed by the session user: the checker read the sentence and query and agrees. Entered by Claude Code, not by the checker."
+      status: "pending"
+      note: "Reset 2026-12-17. The earlier agreed entry was relayed, not entered by the checker. Zesan's draft readings (branch zesan/d064-checks-p09-p16, docs/checks_P09_P16.md, 2026-12-15) say P11, P13, P15 and P16 need a decision or header fix first, and nothing there is ticked."
     provider_label: null
     notes: >-
       Defined against P14: it is the same direction of run but must not pass
@@ -512,9 +505,8 @@ patterns:  # 32 patterns
     split: "design"
     checked_by:
       checker: "Zesan"
-      status: "agreed"
-      date: "2026-12-17"
-      note: "Relayed by the session user: the checker read the sentence and query and agrees. Entered by Claude Code, not by the checker."
+      status: "pending"
+      note: "Reset 2026-12-17. The earlier agreed entry was relayed, not entered by the checker. Zesan's draft readings (branch zesan/d064-checks-p09-p16, docs/checks_P09_P16.md, 2026-12-15) say P11, P13, P15 and P16 need a decision or header fix first, and nothing there is ticked."
     provider_label: null
     notes: >-
       The page says this comes 'typically from a goal-kick restart'. The
