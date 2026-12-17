@@ -30,6 +30,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate, set_quantifier, sequence, repetition, time_window, partial_visibility]
     data_model: "events_360"
     split: "design"
+    checked_by:
+      checker: "Kevin"
+      status: "pending"
     provider_label: null
     notes: >-
       Required exit-criterion example. No provider flag, so checked by hand.
@@ -53,6 +56,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, sequence, time_window, possession_scope]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Kevin"
+      status: "pending"
     provider_label: "counterpress"
     notes: >-
       Spec does not say which clock the 5 s uses, what counts as a turnover,
@@ -79,6 +85,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate, interval_predicate, possession_scope]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Kevin"
+      status: "pending"
     provider_label: "play_pattern = From Counter"
     notes: >-
       Flag is derived by StatsBomb from this logic, not collected.
@@ -109,6 +118,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate, sequence, repetition, time_window]
     data_model: "events_and_tracking"
     split: "design"
+    checked_by:
+      checker: "Kevin"
+      status: "pending"
     provider_label: null
     notes: >-
       'Maximum of two touches' is not recorded in StatsBomb events, so it
@@ -137,6 +149,9 @@ patterns:  # 32 patterns
     constructs: [kinematic_predicate, spatial_predicate, interval_predicate, negation, set_quantifier]
     data_model: "tracking"
     split: "design"
+    checked_by:
+      checker: "Kevin"
+      status: "pending"
     provider_label: null
     notes: >-
       'Only engage' is a universal condition over time (never engage
@@ -158,6 +173,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, sequence, possession_scope, interval_predicate]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Kevin"
+      status: "pending"
     provider_label: "play_pattern = From Corner"
     notes: >-
       The spec does not say when the 'passage of play' ends (first clearance?
@@ -182,6 +200,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Kevin"
+      status: "pending"
     provider_label: "switch"
     notes: >-
       The same entry also says 'ball transitioned at least 50% of the pitch
@@ -209,6 +230,9 @@ patterns:  # 32 patterns
     constructs: [spatial_predicate, set_quantifier, interval_predicate, possession_scope, partial_visibility]
     data_model: "events_360"
     split: "design"
+    checked_by:
+      checker: "Kevin"
+      status: "pending"
     provider_label: null
     notes: >-
       A state that must hold across the whole possession, not at one instant.
@@ -235,6 +259,9 @@ patterns:  # 32 patterns
     constructs: [spatial_predicate, set_quantifier, partial_visibility]
     data_model: "events_360"
     split: "design"
+    checked_by:
+      checker: "Zesan"
+      status: "pending"
     provider_label: null
     notes: >-
       Shape detection from point positions: needs tolerances for 'line' and
@@ -260,6 +287,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate, repetition, sequence, possession_scope]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Zesan"
+      status: "pending"
     provider_label: null
     notes: >-
       Count threshold on repeated passes, plus an either-or end condition.
@@ -288,6 +318,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate, repetition, sequence, possession_scope]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Zesan"
+      status: "pending"
     provider_label: null
     notes: >-
       Upper bound on a repeated event (at most 3 passes) combined with start
@@ -322,6 +355,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Zesan"
+      status: "pending"
     provider_label: null
     notes: >-
       Written in words, unlike StatsBomb's zone-based cross (Appendix 6, a
@@ -350,6 +386,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, sequence, possession_scope, interval_predicate]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Zesan"
+      status: "pending"
     provider_label: null
     notes: >-
       Gives the boundary that StatsBomb's 'From Corner' (P06) leaves open: the
@@ -378,6 +417,9 @@ patterns:  # 32 patterns
     constructs: [kinematic_predicate, spatial_predicate, interval_predicate]
     data_model: "tracking"
     split: "design"
+    checked_by:
+      checker: "Zesan"
+      status: "pending"
     provider_label: null
     notes: >-
       SkillCorner does not publish its speed, duration or distance thresholds
@@ -407,6 +449,9 @@ patterns:  # 32 patterns
     constructs: [kinematic_predicate, spatial_predicate, interval_predicate, negation]
     data_model: "tracking"
     split: "design"
+    checked_by:
+      checker: "Zesan"
+      status: "pending"
     provider_label: null
     notes: >-
       Defined against P14: it is the same direction of run but must not pass
@@ -435,6 +480,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate, set_quantifier, possession_scope, partial_visibility]
     data_model: "events_360"
     split: "design"
+    checked_by:
+      checker: "Zesan"
+      status: "pending"
     provider_label: null
     notes: >-
       The page says this comes 'typically from a goal-kick restart'. The
@@ -463,6 +511,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate, set_quantifier, partial_visibility]
     data_model: "events_360"
     split: "design"
+    checked_by:
+      checker: "Bashir"
+      status: "pending"
     provider_label: null
     notes: >-
       Needs a radius around the presser for who counts as 'near'. Players
@@ -486,6 +537,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, sequence, kinematic_predicate, spatial_predicate, interval_predicate]
     data_model: "events_and_tracking"
     split: "design"
+    checked_by:
+      checker: "Bashir"
+      status: "pending"
     provider_label: null
     notes: >-
       The page's examples are A passes to B, B passes on to C, with C running
@@ -510,6 +564,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate, partial_visibility]
     data_model: "events_360"
     split: "design"
+    checked_by:
+      checker: "Bashir"
+      status: "pending"
     provider_label: "pass.technique = Through Ball"
     notes: >-
       'Last line of defence' needs a definition from player positions (the
@@ -531,6 +588,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, sequence, possession_scope]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Bashir"
+      status: "pending"
     provider_label: "pass.shot_assist"
     notes: >-
       The spec does not say how directly the shot must follow the pass (no
@@ -557,6 +617,9 @@ patterns:  # 32 patterns
     constructs: [time_window, interval_predicate, kinematic_predicate, spatial_predicate]
     data_model: "events_and_tracking"
     split: "design"
+    checked_by:
+      checker: "Bashir"
+      status: "pending"
     provider_label: null
     notes: >-
       Needs the score at each moment (from goal events) plus line height from
@@ -585,6 +648,9 @@ patterns:  # 32 patterns
     constructs: [kinematic_predicate, spatial_predicate, interval_predicate, set_quantifier]
     data_model: "tracking"
     split: "design"
+    checked_by:
+      checker: "Bashir"
+      status: "pending"
     provider_label: null
     notes: >-
       The page gives one number: the line's width is 'roughly the width of the
@@ -613,6 +679,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, set_quantifier, time_window, repetition, possession_scope]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Bashir"
+      status: "pending"
     provider_label: null
     notes: >-
       A subtype of P02 that needs several different pressers. 'A number of'
@@ -641,6 +710,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate, sequence, set_quantifier, time_window, possession_scope, partial_visibility]
     data_model: "events_360"
     split: "design"
+    checked_by:
+      checker: "Bashir"
+      status: "pending"
     provider_label: null
     notes: >-
       The page describes three roles: the player who regains the ball, the
@@ -673,6 +745,9 @@ patterns:  # 32 patterns
     constructs: [kinematic_predicate, spatial_predicate, interval_predicate, event_predicate]
     data_model: "tracking"
     split: "design"
+    checked_by:
+      checker: "Kieran"
+      status: "pending"
     provider_label: null
     notes: >-
       Needs 'unit' and 'team shape' defined from tracking positions (for
@@ -710,6 +785,9 @@ patterns:  # 32 patterns
     constructs: [kinematic_predicate, spatial_predicate, sequence, interval_predicate, event_predicate]
     data_model: "tracking"
     split: "design"
+    checked_by:
+      checker: "Kieran"
+      status: "pending"
     provider_label: null
     notes: >-
       Needs 'unit' and 'team shape' defined from tracking positions (for
@@ -745,6 +823,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, spatial_predicate, set_quantifier, partial_visibility]
     data_model: "events_360"
     split: "design"
+    checked_by:
+      checker: "Kieran"
+      status: "pending"
     provider_label: null
     notes: >-
       The page says a unit line must consist of at least two players, and that
@@ -778,6 +859,9 @@ patterns:  # 32 patterns
     constructs: [kinematic_predicate, spatial_predicate, sequence, interval_predicate, event_predicate]
     data_model: "tracking"
     split: "design"
+    checked_by:
+      checker: "Kieran"
+      status: "pending"
     provider_label: null
     notes: >-
       'Continuous' needs a rule for how long a pause may last before the two
@@ -808,6 +892,9 @@ patterns:  # 32 patterns
     constructs: [kinematic_predicate, spatial_predicate, interval_predicate, set_quantifier, event_predicate]
     data_model: "tracking"
     split: "design"
+    checked_by:
+      checker: "Kieran"
+      status: "pending"
     provider_label: null
     notes: >-
       Needs the line's depth before and after the run, and a rule for
@@ -837,6 +924,9 @@ patterns:  # 32 patterns
     constructs: [kinematic_predicate, spatial_predicate, interval_predicate, sequence, event_predicate]
     data_model: "tracking"
     split: "design"
+    checked_by:
+      checker: "Kieran"
+      status: "pending"
     provider_label: null
     notes: >-
       Needs an offside test at the start of the movement from tracking
@@ -868,6 +958,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, sequence, time_window, spatial_predicate]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Kieran"
+      status: "pending"
     provider_label: null
     notes: >-
       In event data the match is a pressure event on the intended receiver
@@ -893,6 +986,9 @@ patterns:  # 32 patterns
     constructs: [event_predicate, sequence, possession_scope, interval_predicate]
     data_model: "events"
     split: "design"
+    checked_by:
+      checker: "Kieran"
+      status: "pending"
     provider_label: "play_pattern = From Free Kick"
     notes: >-
       Free kicks cover shots at goal, crosses into the box and quick restarts,

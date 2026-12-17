@@ -34,6 +34,22 @@
         },
         "data_model": { "enum": ["events", "events_360", "tracking", "events_and_tracking"] },
         "split": { "enum": ["design", "holdout"] },
+        "checked_by": {
+          "type": "object",
+          "description": "D-064 criterion 4: a second person (not the author) has read the sentence next to the query. Only the checker sets status to agreed or disagreed, after reading it.",
+          "required": ["checker", "status"],
+          "additionalProperties": false,
+          "properties": {
+            "checker": { "enum": ["Kevin", "Zesan", "Bashir", "Kieran"] },
+            "status": { "enum": ["pending", "agreed", "disagreed"], "description": "pending = not yet read. disagreed = the query changes what the sentence is about (D-064 criterion 3), so the pattern goes on the inexpressible list with the reason in note." },
+            "date": { "type": "string", "format": "date", "description": "Date the checker read it. Required unless pending." },
+            "note": { "type": "string", "description": "Required when disagreed: the reason." }
+          },
+          "allOf": [
+            { "if": { "properties": { "status": { "enum": ["agreed", "disagreed"] } } }, "then": { "required": ["date"] } },
+            { "if": { "properties": { "status": { "const": "disagreed" } } }, "then": { "required": ["note"] } }
+          ]
+        },
         "provider_label": { "type": ["string", "null"], "description": "StatsBomb flag usable as ground truth, if any." },
         "notes": { "type": "string" }
       }
