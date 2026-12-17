@@ -1,0 +1,24 @@
+-- P40 high turnover (holdout; written once, 2026-12-17)
+--
+-- Source: "An aspect of pressing in a broader sense that has been popularised
+-- as a result is the high turnover, which is simply winning the ball back from
+-- your opponents within 40 metres of their goal line."
+-- (Ryan Benson, Opta Analyst, "How Do Playing Styles Change Across the Top
+-- European Leagues?", 2024-10-18)
+--
+-- Choices:
+--   * winning the ball back = an open-play change of holder to us (turnover,
+--     lib/events.pql); the sentence does not say "open play" or what counts
+--   * "within 40 metres of their goal line" = the event is at most 40 m from
+--     their goal line along the pitch (x at least 52.5 - 40 = 12.5 m); the
+--     interpreter's pitch is 105 m long (centre at 0)
+--
+-- Needs from the language: a named definition for the turnover, a distance on
+-- one axis.
+
+INCLUDE lib/events.pql;   -- turnover(e)
+
+PATTERN high_turnover ON match M:
+  t : turnover(team = US)
+  WHERE t.location.x >= 12.5m
+  RETURN instant(t.t);

@@ -1,0 +1,26 @@
+-- P38 penalty-area entry (holdout; written once, 2026-12-17)
+--
+-- Source: "An entry into the penalty area was defined as an event that takes
+-- place either when the team in possession of the ball passed it into the
+-- opponent's penalty area (regardless of whether the pass was received by a
+-- teammate) or when a player in possession of the ball entered into that area
+-- of the pitch."
+-- (Fernandez-Navarro, Ruiz-Ruiz, Zubillaga, Fradua, Frontiers in Psychology, 2020)
+--
+-- Choices:
+--   * the penalty area is TheirBox (lib/zones.pql: x from 36 m, width 40.32 m)
+--   * a pass or a carry by us that starts outside it and ends inside it; a
+--     pass that starts inside is not an entry
+--   * a pass counts whether or not it was received (the sentence says so): the
+--     end location is used, not the recipient
+--   * "a player in possession ... entered" = a carry
+--
+-- Needs from the language: end location of an event, a zone test on both ends.
+
+INCLUDE lib/zones.pql;   -- TheirBox
+
+PATTERN penalty_area_entry ON match M:
+  e : event(team = US, type IN {pass, carry})
+  WHERE e.end_location IN TheirBox
+    AND NOT e.location IN TheirBox
+  RETURN instant(e.t);
