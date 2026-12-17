@@ -2,6 +2,14 @@
 
 Run on 2026-12-17 following `docs/holdout_protocol.md`, with `scripts/run_holdout.py`. Both teams as US.
 
+## Expressed: 7 of 8
+
+Expressed (D-064): P33, P35, P36, P37, P38, P39, P40. This assumes the team reads these eight queries next to their sentences, as agreed.
+
+Not expressed: P34. As written, a loss with no opponent pass in the window counts as sustained pressure, so the query does not match its sentence, and no edit is made after a run. This is a query-writing error, not a limit of the language.
+
+Judgement calls among the seven: P33 reads "sustained pressure" as at least two pressures; P36 leaves out the fourth way a transition ends (the switch to controlled possession).
+
 ## Matches found (true / unknown)
 
 | pattern | StatsBomb (51 matches, Euro 2020) | Metrica Game 1 | IDSSE J03WMX |
