@@ -39,7 +39,8 @@ class Track:
 
 # TEAM[side][period] = {"xy": {player: Track}, "ball": Track, "n": frames}; T0[period] = clock of frame 0
 TEAM = {"home": {}, "away": {}}
-T0, KEEPER = {}, {}
+T0, KEEPER, KICK = {}, {}, {}
+POSS, ALIVE = {}, {}   # IDSSE provider flags per period: who has the ball (1 home, 2 away), ball alive (1) or dead (0)
 
 
 def load_metrica():
@@ -71,7 +72,7 @@ def load_idsse():
     def wall(s):
         return datetime.fromisoformat(s).timestamp()
 
-    kick = {}
+    kick = KICK
     ev = (DATA / "events_J03WMX.xml").read_text()
     for m in re.finditer(r'EventTime="([^"]+)"[^>]*>\s*<KickOff [^>]*GameSection="(\w+)"', ev):
         kick[1 if m.group(2) == "firstHalf" else 2] = wall(m.group(1))
@@ -89,11 +90,21 @@ def load_idsse():
                 m = fr.match(line)
                 raw[cur[0]][(cur[1], cur[2])][int(m.group(1))] = (m.group(2), float(m.group(3)), float(m.group(4)))
     away = re.search(r'GuestTeamId="([^"]+)"', info).group(1)
+    ballfr = re.compile(r'<Frame N="(\d+)" .*BallPossession="(\d)" BallStatus="(\d)"')
+    sec = None
+    with open(DATA / "positions_J03WMX.xml") as f:      # second pass: the provider's ball flags
+        for line in f:
+            if line.startswith("<FrameSet"):
+                sec = (1 if 'GameSection="firstHalf"' in line else 2) if 'TeamId="BALL"' in line else None
+            elif sec and line.startswith("<Frame "):
+                m = ballfr.match(line)
+                POSS.setdefault(sec, {})[int(m.group(1))] = (int(m.group(2)), int(m.group(3)))
     for per, d in raw.items():
         ball = d[("BALL", next(p for (t, p) in d if t == "BALL"))]
         n0, n1 = min(ball), max(ball)
         T0[per] = wall(ball[n0][0]) - kick[per]
         n = n1 - n0 + 1
+        POSS[per] = [POSS[per].get(n0 + i, (0, 0)) for i in range(n)]
 
         def track(frames):
             xs, ys = array("d", [math.nan]) * n, array("d", [math.nan]) * n
@@ -249,6 +260,55 @@ def check_p25_moving(side):
     return ok, bad, notes
 
 
+def strip(per, a, b, side):
+    """IDSSE events between a and b seconds of the period (clock = wall time minus the period's kick-off)."""
+    from datetime import datetime
+    ev = (DATA / "events_J03WMX.xml").read_text()
+    info = (DATA / "matchinfo_J03WMX.xml").read_text()
+    names = {m.group(1): m.group(2) for m in re.finditer(r'PersonId="([^"]+)" ShirtNumber="(\d+)"', info)}
+    teams = {"home": re.search(r'HomeTeamId="([^"]+)"', info).group(1), "away": re.search(r'GuestTeamId="([^"]+)"', info).group(1)}
+    inv = {v: k for k, v in teams.items()}
+    rows = []
+    for m in re.finditer(r'<Event [^>]*EventTime="([^"]+)"[^>]*>\s*<(\w+) ([^>]*?)/?>', ev):
+        t = datetime.fromisoformat(m.group(1)).timestamp()
+        pr = 1 if t < KICK[2] else 2
+        if pr != per or not (a <= t - KICK[per] <= b) or m.group(2) == "Delete":
+            continue
+        at = dict(re.findall(r'(\w+)="([^"]*)"', m.group(3)))
+        team = at.get("Team") or at.get("WinnerTeam") or at.get("TeamFouled")
+        who = at.get("Player") or at.get("Winner") or at.get("Fouler")
+        extra = at.get("Evaluation") or at.get("Type") or at.get("FoulType") or ""
+        rows.append((t - KICK[per], inv.get(team, "-"), m.group(2), extra, names.get(who, "")))
+    for t, tm, typ, extra, who in sorted(rows):
+        mark = "US " if tm == side else "OPP" if tm in ("home", "away") else " - "
+        print(f"      {t:7.1f} {mark} {typ:<14} {extra:<22} #{who}")
+
+
+def possession_report(side):
+    """IDSSE only. For each P22 / P14 answer: how much of it the provider's own flags agree with
+    (BallPossession = who has the ball, BallStatus = alive / dead). These flags are the provider's labels:
+    used here to check, never read by the language (independence rule)."""
+    me = 1 if side == "home" else 2
+    for name, lines in (("P22", run("P22.pql", side)), ("P14", run("P14.pql", side))):
+        for ln in lines:
+            if name == "P22":
+                m = re.search(r"P(\d) .* w=(\S+), n=(\S+)", ln)
+                per, parts = int(m.group(1)), [("w", span(m.group(2))), ("n", span(m.group(3)))]
+            else:
+                m = re.search(r"P(\d) .* s=poss US (\S+), p=(\S+), r=([\d:.\-]+)", ln)
+                per, parts = int(m.group(1)), [("run", span(m.group(4)))]
+            print(f"  {name} US={side} P{per} " + " ".join(f"{k}={v[0]:.1f}-{v[1]:.1f}" for k, v in parts))
+            for k, (a, b) in parts:
+                fr = range(frame_of(per, a) + M, frame_of(per, b) - M)
+                flags = [POSS[per][i] for i in fr]
+                opp = sum(1 for p, st in flags if p == 3 - me)
+                us = sum(1 for p, st in flags if p == me)
+                dead = sum(1 for p, st in flags if st == 0)
+                need = "OPP" if name == "P22" else "US"
+                print(f"    {k}: provider says OPP has the ball {100 * opp / len(flags):.0f}%, US {100 * us / len(flags):.0f}%, "
+                      f"ball dead {100 * dead / len(flags):.0f}% of {len(flags)} frames (the query needs {need})")
+
+
 def runs_where(cond, n):
     out, start = [], None
     for i in range(n):
@@ -276,6 +336,13 @@ def geometry_candidates(side):
 
 if __name__ == "__main__":
     (load_metrica if SRC == "metrica" else load_idsse)()
+    if len(sys.argv) > 3 and sys.argv[3] == "--possession" and SRC == "idsse":
+        for side in ("home", "away"):
+            possession_report(side)
+        sys.exit(0)
+    if len(sys.argv) > 6 and sys.argv[3] == "--strip":   # --strip PERIOD FROM TO SIDE
+        strip(int(sys.argv[4]), float(sys.argv[5]), float(sys.argv[6]), sys.argv[7])
+        sys.exit(0)
     for side in ("home", "away"):
         for name, fn in (("P22", check_p22), ("P14", check_p14)):
             ok, bad, notes = fn(side)
