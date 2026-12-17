@@ -4,7 +4,7 @@ Run on 2026-12-17 following `docs/holdout_protocol.md`, with `scripts/run_holdou
 
 ## Summary
 - **Executed:** all eight ran on StatsBomb. On tracking, some were all unknown or crashed (see below).
-- **Faithful to the sentence (D-064): 5 of 8** (P36, P37, P38, P39, P40).
+- **Faithful to the sentence (D-064): 5 of 8** (P36, P37, P38, P39, P40). Queries drafted with an AI assistant; Kieran compared them with their sentences on 2026-12-17.
 - **Not verified:** no holdout match was checked against labels or by hand, so this says nothing about whether the matches returned are correct.
 
 ## The three misses
