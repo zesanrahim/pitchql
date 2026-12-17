@@ -1,0 +1,27 @@
+-- Cross, Wyscout's published definition (https://dataglossary.wyscout.com/cross/,
+-- retrieved 2026-12-15, no date on the page).
+--
+-- Source: "A ball played from the offensive flanks aimed towards a teammate in
+-- the area in front of the opponent's goal." and "Includes just open play
+-- crosses, not set play crosses (corners/free kicks)." The same page defines the
+-- flanks: of a 68 m width, "the left flank is considered to be the leftmost 23
+-- meters", and the right flank the rightmost 23 m.
+--
+-- Choices:
+--   * flank: |y| >= 11m (the outer 23 m of 68 m: 34 - 23 = 11)
+--   * "offensive": the attacking third (x >= 17.5m). The page gives no length
+--   * "the area in front of the opponent's goal": the penalty box
+--     (x >= 36m, |y| <= 20.16m). The page gives no zone. "Deep completed
+--     cross" uses "within 20 meters of the opponent goal", a narrower target
+--   * "aimed towards a teammate": read from end_location (as P12); the pass
+--     need not be completed
+--   * open play only: restart = open_play (excludes corners and free kicks,
+--     and also throw-ins and goal kicks, which the page does not mention)
+
+PATTERN cross_wyscout ON match M:
+  c : pass(team = US, restart = open_play)
+  WHERE c.location.x >= 17.5m
+    AND abs(c.location.y) >= 11m
+    AND c.end_location.x >= 36m
+    AND abs(c.end_location.y) <= 20.16m
+  RETURN instant(c.t);

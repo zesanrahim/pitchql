@@ -1,0 +1,32 @@
+-- Cross, StatsBomb's published definition (Open Data Specification v1.1, Appendix 6, p. 39).
+--
+-- Source (text): "A pass is marked as a cross if it originates from any of the
+-- following attacking zones (on either side of the pitch): ... And intersects
+-- the following zone". The zones are drawn, not given in numbers. Read off the
+-- drawing on StatsBomb's 120 x 80 grid, then turned into canonical metres (1.6):
+--   * zone 2: beside the box, from the goal line to the box line (x >= 102),
+--     wider than the box (y < 18 or y > 62): x >= 36.75m, |y| >= 18.7m
+--   * zone 1: wider than the box, from the box line back to 45 yards from goal
+--     (x >= 75): 13.1m <= x < 36.75m, |y| >= 18.7m
+--   * zone 3: the triangle inside the box between the corner of the six-yard
+--     box on the goal line (y = 50) and the corner of the box (102, 62):
+--     x >= 36.75m, |y| <= 18.7m, |y| >= 18.7m - (x - 36.75m) * 0.6476
+--   * target: a rectangle at box depth (x >= 102) from the near edge of the box
+--     to the far touchline. Its far edge follows the side the pass starts on.
+--
+-- Deviations from the source:
+--   * "intersects" the target is read as "ends in" it. The language has no
+--     segment-crosses-area test. A pass that flies through and ends beyond the
+--     far touchline or over the goal line is missed (rare)
+--   * every number is read from a drawing (about 1 yard of error)
+--   * no restart is excluded: the appendix excludes none
+
+PATTERN cross_statsbomb ON match M:
+  c : pass(team = US)
+  WHERE (   (c.location.x >= 13.1m AND abs(c.location.y) >= 18.7m)
+         OR (c.location.x >= 36.75m AND abs(c.location.y) <= 18.7m
+             AND abs(c.location.y) + (c.location.x - 36.75m) * 0.6476 >= 18.7m) )
+    AND c.end_location.x >= 36.75m
+    AND (   (c.location.y > 0m AND c.end_location.y <= 18.7m)
+         OR (c.location.y < 0m AND c.end_location.y >= -18.7m) )
+  RETURN instant(c.t);
