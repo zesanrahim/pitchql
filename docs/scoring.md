@@ -8,7 +8,7 @@ Reproduce: `python3 scripts/score_labels.py` (needs `data/statsbomb` with the 9 
 
 - **Matches:** Euro 2020 sample match 3795506 plus the eight matches with the lowest ids (3788741-3788748). Fixed before the first run, not tuned. Both teams are `US` in each, so 18 runs per query.
 - **Independence:** the queries never read the labels. The scorer reads them from `Event.extra` after the query has run (D-020, independence rule). No query was changed to fit its label.
-- **Unit:** the event the query returns (P02, P07, P19, P20), or the StatsBomb possession it starts in (P03, P06, P32, whose labels are play patterns of a possession).
+- **Unit:** the event the query returns (P02, P07, P19, P20), or the StatsBomb possession it starts in (P03, P06, P32, whose labels are play patterns of a possession). For P03 the unit is the possession of our first move after the turnover: when the turnover is an interception, StatsBomb files that event in the other team's possession (a first version of the scorer keyed on the turnover and wrongly counted 2 found counter-attacks as misses).
 - **Unknown:** counted as a match in the "possible" columns and as no match in the "definite" columns (the true / unknown / false rule, 1.5).
 
 ## Results
@@ -19,7 +19,7 @@ Reproduce: `python3 scripts/score_labels.py` (needs `data/statsbomb` with the 9 
 | P07 switch of play | `pass.switch` | 263 | 261 + 0 | 1.00 | 0.99 | 1.00 | 0.99 |
 | P19 through ball | `pass.technique = Through Ball` | 58 | 176 + 2611 | 0.03 | 0.10 | 0.02 | 0.95 |
 | P20 shot assist | `pass.shot_assist` | 129 | 134 + 0 | 0.96 | 1.00 | 0.96 | 1.00 |
-| P03 counterattack | `play_pattern = From Counter` | 28 | 203 + 0 | 0.05 | 0.39 | 0.05 | 0.39 |
+| P03 counterattack | `play_pattern = From Counter` | 28 | 203 + 0 | 0.06 | 0.46 | 0.06 | 0.46 |
 | P06 possession from corner | `play_pattern = From Corner` | 73 | 73 + 0 | 1.00 | 1.00 | 1.00 | 1.00 |
 | P32 possession from free kick | `play_pattern = From Free Kick` | 216 | 216 + 0 | 1.00 | 1.00 | 1.00 | 1.00 |
 
@@ -29,7 +29,7 @@ Reproduce: `python3 scripts/score_labels.py` (needs `data/statsbomb` with the 9 
 | P07 | 261 | 0 | 2 | 0 | 0 | 2 |
 | P19 | 6 | 170 | 52 | 49 | 2562 | 3 |
 | P20 | 129 | 5 | 0 | 0 | 0 | 0 |
-| P03 | 11 | 192 | 17 | 0 | 0 | 17 |
+| P03 | 13 | 190 | 15 | 0 | 0 | 15 |
 | P06 | 73 | 0 | 0 | 0 | 0 | 0 |
 | P32 | 216 | 0 | 0 | 0 | 0 | 0 |
 
@@ -44,10 +44,14 @@ Nine matches, one tournament: read the ratios as a check on the queries, not as 
 3. **Our turnover is broader than StatsBomb's.** With the original query on 3 matches (3795506, 3788741-42), 106 of 117 false positives follow a turnover where StatsBomb flagged nothing in the next 5 s. We count every change of possession; StatsBomb seems to flag only some losses (the rule is not in the open-data spec, so this is a guess). This cannot be fixed from events alone, and is a real difference between the two definitions.
 4. **Passes carry the flag.** 53 of the missed events are passes (the flag is on any event type); the query lists no pass in its pressing types. Whether a pass can be a counterpress is a definition question for the team.
 
-### P03 counterattack (28 labelled; 192 extra, 17 missed)
+### P03 counterattack (28 labelled; 190 extra, 15 missed)
 
-- **The extras are a different definition, not a bug.** The query is geometric (direct, 15.75 m or more upfield, from outside the attacking third). StatsBomb's `From Counter` is a judgement by the annotator about how the possession began. Of the 192 extras, 101 are labelled `Regular Play`, 38 `From Throw In`, 16 `From Free Kick`, 11 `From Goal Kick`, 10 `From Keeper`, 7 `From Corner`, 5 `From Kick Off`, 4 `Other`. Direct play after a turnover is common; only some of it is called a counter. Precision stays low whatever the threshold, so the query describes "a fast direct attack", not "StatsBomb's counter".
-- **Missed (17):** 3 start with no turnover by our definition (a possession that begins without one). Of the other 14, 4 have a possession shorter or less direct than the thresholds (directness 0.51 to 0.70). The remaining 10 pass the thresholds when I add up the whole possession, so something else in the pattern rejects them; **not diagnosed yet**. Worth a look by the person who owns the query.
+- **The extras are a different definition, not a bug.** The query is geometric (direct, 15.75 m or more upfield, from outside the attacking third). StatsBomb's `From Counter` is the annotator's judgement of how the possession began. Of the 190 extras, 92 are labelled `Regular Play`, 38 `From Throw In`, 15 `From Keeper`, 14 `From Free Kick`, 13 `From Goal Kick`, 7 `From Corner`, 7 `Other`, 4 `From Kick Off`. Direct play after a turnover is common; only some of it is called a counter. So the query describes "a fast direct attack", not "StatsBomb's counter".
+- **The 15 misses, each traced** (I re-ran the query with one test removed at a time: dropping the attacking-third test recovers none, dropping directness recovers 11 of the original 17, dropping the distance test recovers 1):
+  1. **Directness too low inside the labelled possession (6):** 0.51 to 0.74 (3788741 #32, 3788741 #130, 3788743 #97, 3788746 #21, 3788747 #62, 3788744 #126). These are real disagreements on the threshold. #126 misses by 0.01.
+  2. **Our possession is longer than StatsBomb's (7):** under `WITHIN POSSESSION` the list `m` runs to the end of *our* possession (4.6), which ends only when the other team takes the ball. StatsBomb also ends a possession at a stoppage or restart, even if the same team keeps the ball. So `m` carries on into the next StatsBomb possession (up to 30 more events) and the direct start is diluted to 0.14 to 0.73 (3795506 #56, 3788742 #22, 3788743 #67, 3788744 #28, 3788744 #56, 3788745 #85, 3788746 #156). This is a unit mismatch between the two possession definitions, and it also affects every `WITHIN POSSESSION` query scored by possession.
+  3. **The turnover event is not counted in the distance (1):** 3788744 #3. The whole possession gains 26.1 m, but `m` comes after `t`, and `t` is itself a 11.7 m pass, so `m` gains 14.4 m, under 15.75 m.
+  4. **No turnover by our rule (1):** 3788748 #129. Our own foul-won and carry came just before the interception, so our possession model already had us holding the ball (1.8): no change of holder.
 
 ### P19 through ball (58 labelled; 176 + 2611 found)
 
@@ -68,6 +72,6 @@ Both misses (3788748 #1232 and #3242) cross exactly 34.0 m of width; the query s
 - Rewrite P02 as one match per pressing action (finding 1); list tackles only (finding 2). Re-score.
 - Decide on passes and on StatsBomb's narrower turnover for P02 (findings 3 and 4).
 - P19: keep the definition, but write in the report that on 360 data it is mostly unknown, and that it is far wider than the human label.
-- P03: report that it measures a fast direct attack. Do not claim it reproduces `From Counter`.
+- P03: report that it measures a fast direct attack. Do not claim it reproduces `From Counter`. Decide whether `m` should stop at a stoppage (finding 2) and whether the turnover's own move counts towards the distance (finding 3).
 - P20 and P07: small query edits above, if the team agrees.
-- Not done: the 10 undiagnosed P03 misses, and a larger sample (the other 42 Euro 2020 matches are available).
+- Not done: a larger sample (the other 42 Euro 2020 matches are available).

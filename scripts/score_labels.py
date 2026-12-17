@@ -7,7 +7,8 @@ Each query runs on every match with both teams as US. The query's answer is comp
 with the provider's flag, which the queries never read (it lives in Event.extra).
 Unit of comparison:
   event patterns       the event the query returns (P02, P07, P19, P20)
-  possession patterns  the StatsBomb possession the match starts in (P03, P06, P32)
+  possession patterns  the StatsBomb possession the match starts in (P03, P06, P32);
+                       for P03 that is the possession of our first move after the turnover
 A unit the query returns as `unknown` counts as found in the "possible" columns
 and as not found in the "definite" columns.
 """
@@ -44,6 +45,15 @@ def unit_key(kind, e):
     return e.extra["sb_possession"] if kind == "poss" else e.seq
 
 
+def unit_event(pid, step, bindings):
+    """The event whose possession (or seq) names the unit. P03 starts at our turnover event, but when that
+    event is an interception StatsBomb files it in the other team's possession; the counter-attack is the
+    possession of our first move after it."""
+    if pid == "P03" and bindings.get("m"):
+        return bindings["m"][0]
+    return bindings.get(step)
+
+
 def work(job):
     data, mid, side = job
     out = {}
@@ -59,7 +69,7 @@ def work(job):
             labelled = {e.seq for e in us_events if test(e)}
         truth = {}
         for r in run_pattern(m, prog, prog.patterns[0]):
-            ev = r.bindings.get(step)
+            ev = unit_event(pid, step, r.bindings)
             if ev is None:
                 continue
             k = unit_key(kind, ev)
