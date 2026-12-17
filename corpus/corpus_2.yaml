@@ -998,7 +998,7 @@ patterns:  # 32 design patterns (P01-P32) and 8 holdout patterns (P33-P40, added
     verbatim: >-
       In detail, the playing phase of offensive transition shifted to controlled possession whenever the team gaining possession executed either two consecutive backward passes or two actions while all 10 opposing players were positioned behind the ball.
     paraphrase: >-
-      An offensive transition becomes controlled possession when the team that gained the ball makes two backward passes in a row, or makes two actions while all 10 opposing outfield-and-keeper players are behind the ball.
+      An offensive transition becomes controlled possession when the team that gained the ball makes two backward passes in a row, or makes two actions while all 10 opposing players are behind the ball.
     concept: "end of an offensive transition"
     constructs: [event_predicate, sequence, repetition, set_quantifier, spatial_predicate, partial_visibility]
     data_model: "events_360"
