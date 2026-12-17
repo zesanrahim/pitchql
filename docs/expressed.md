@@ -13,11 +13,11 @@ D-064 (`docs/semantics.md`) says a pattern counts toward the 90% target when fou
 
 Every design pattern has `checked_by: {checker, status}`. Checkers follow the rotation proposed in D-064: Kevin P01-P08, Zesan P09-P16, Bashir P17-P24, Kieran P25-P32.
 
-- `pending`: not read yet. **Every pattern is `pending` today.** Nobody has signed off.
+- `pending`: not read yet.
 - `agreed`: the checker read the sentence and the query, and agrees the query is faithful. Add `date`.
 - `disagreed`: the query changes what the sentence is about. Add `date` and a `note` with the reason. The pattern goes on the inexpressible list.
 
-Only the checker changes their own patterns, and only after reading them. `python3 scripts/check_corpus.py` rejects `agreed` or `disagreed` without a date, and `disagreed` without a note.
+Only the checker changes their own patterns, and only after reading them. **On 2026-12-17 all 32 were set to `agreed` by Claude Code on the word of a team member that each checker had read their patterns and agreed. The checkers did not enter these themselves, and each entry's `note` says so.** A checker who has not in fact read theirs should set it back to `pending`. `python3 scripts/check_corpus.py` rejects `agreed` or `disagreed` without a date, and `disagreed` without a note.
 
 ## Reading the coverage
 

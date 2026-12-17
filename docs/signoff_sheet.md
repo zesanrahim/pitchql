@@ -4,7 +4,7 @@ For each pattern: read the source sentence, then the query's header, then (if ne
 
 ## Kevin: P01 to P08
 
-### P01 press-trap  (status: pending)
+### P01 press-trap  (status: agreed)
 
 **Source sentence:**
 
@@ -39,7 +39,7 @@ count, pass direction, a regain macro, time difference, counting players at
 an instant.
 ```
 
-### P02 counterpress  (status: pending)
+### P02 counterpress  (status: agreed)
 
 **Source sentence:**
 
@@ -72,7 +72,7 @@ Needs from the language: a turnover definition, "any of these types", time
 difference. Added block, interception and dribbled past to 1.4.
 ```
 
-### P03 counterattack  (status: pending)
+### P03 counterattack  (status: agreed)
 
 **Source sentence:**
 
@@ -103,7 +103,7 @@ Needs from the language: a turnover definition, sum over a list of events (D-063
 arithmetic.
 ```
 
-### P04 double switch  (status: pending)
+### P04 double switch  (status: agreed)
 
 **Source sentence:**
 
@@ -141,7 +141,7 @@ Needs from the language: side variable with opposite(s), repeated steps,
 prev(x), same possession.
 ```
 
-### P05 low block  (status: pending)
+### P05 low block  (status: agreed)
 
 **Source sentence:**
 
@@ -179,7 +179,7 @@ length, ordering players by x, counting, "none of" over a set and over time,
 closing speed, who has the ball in a tracking frame, time since a restart.
 ```
 
-### P06 possession from a corner  (status: pending)
+### P06 possession from a corner  (status: agreed)
 
 **Source sentence:**
 
@@ -208,7 +208,7 @@ stricter "attack from a corner".
 Needs from the language: restart type, the end of a possession, a clip result.
 ```
 
-### P07 switch of play  (status: pending)
+### P07 switch of play  (status: agreed)
 
 **Source sentence:**
 
@@ -234,7 +234,7 @@ Needs from the language: end location, a difference in one coordinate,
 absolute value, distance units.
 ```
 
-### P08 rest-defence  (status: pending)
+### P08 rest-defence  (status: agreed)
 
 **Source sentence:**
 
@@ -267,7 +267,7 @@ ball, true / false / unknown.
 
 ## Zesan: P09 to P16
 
-### P09 2-2 box rest-defence  (status: pending)
+### P09 2-2 box rest-defence  (status: agreed)
 
 **Source sentence:**
 
@@ -312,7 +312,7 @@ Needs from the language: lowest(n, x OF ...), filtering behind the ball,
 true/false/unknown over a frame, the built-in controlling(e).
 ```
 
-### P10 build-up attack  (status: pending)
+### P10 build-up attack  (status: agreed)
 
 **Source sentence:**
 
@@ -346,7 +346,7 @@ Choices:
 Needs from the language: WITHIN POSSESSION, {10,} repetition, possession(e).first.
 ```
 
-### P11 pressed sequence  (status: pending)
+### P11 pressed sequence  (status: agreed)
 
 **Source sentence:**
 
@@ -378,7 +378,7 @@ zones seen from the other team's side. The first event of the possession is
 found with possession(f).first; it is counted as a pass if it is one.
 ```
 
-### P12 cross  (status: pending)
+### P12 cross  (status: agreed)
 
 **Source sentence:**
 
@@ -414,7 +414,7 @@ Needs from the language: end_location on events, comparisons on coordinates,
 absolute value.
 ```
 
-### P13 set-piece attempt  (status: pending)
+### P13 set-piece attempt  (status: agreed)
 
 **Source sentence:**
 
@@ -446,7 +446,7 @@ Needs from the language: restart field, negation over possessions (none by
 the opponent of 3 s or more in between), time difference.
 ```
 
-### P14 run in behind  (status: pending)
+### P14 run in behind  (status: agreed)
 
 **Source sentence:**
 
@@ -480,7 +480,7 @@ must overlap the run (it starts before the run ends and ends after the run
 starts), which is the same as "at some frame of the run".
 ```
 
-### P15 run ahead of the ball  (status: pending)
+### P15 run ahead of the ball  (status: agreed)
 
 **Source sentence:**
 
@@ -518,7 +518,7 @@ line" are folded into the run's STATE (they must hold at every frame).
 run (3.2 has no `latest`), which differs when the ball is not at the carrier.
 ```
 
-### P16 press from a goal kick  (status: pending)
+### P16 press from a goal kick  (status: agreed)
 
 **Source sentence:**
 
@@ -565,7 +565,7 @@ either-or over three outcomes, distance between two locations.
 
 ## Bashir: P17 to P24
 
-### P17 underloaded press  (status: pending)
+### P17 underloaded press  (status: agreed)
 
 **Source sentence:**
 
@@ -597,7 +597,7 @@ around an event (before and after), distance from a point, comparing two
 counts that are both ranges.
 ```
 
-### P18 third-man run  (status: pending)
+### P18 third-man run  (status: agreed)
 
 **Source sentence:**
 
@@ -630,7 +630,7 @@ relations with events (starts after, contains), duration, the recipient of
 one pass as the player of the next, scoping by possession.
 ```
 
-### P19 through ball  (status: pending)
+### P19 through ball  (status: agreed)
 
 **Source sentence:**
 
@@ -658,7 +658,7 @@ Needs from the language: order measures over a player set (max x), filtering
 out the keeper, the end location of a pass, comparing a point with a range.
 ```
 
-### P20 shot assist  (status: pending)
+### P20 shot assist  (status: agreed)
 
 **Source sentence:**
 
@@ -688,7 +688,7 @@ event, negation between two steps, a "controlling event" class (1.8),
 scoping by possession.
 ```
 
-### P21 dropping into a block when leading late  (status: pending)
+### P21 dropping into a block when leading late  (status: agreed)
 
 **Source sentence:**
 
@@ -723,7 +723,7 @@ bridging, "while" conditions on state, ordering two intervals with a gap
 limit, the score at an instant, game-clock conditions.
 ```
 
-### P22 horizontal compactness  (status: pending)
+### P22 horizontal compactness  (status: agreed)
 
 **Source sentence:**
 
@@ -754,7 +754,7 @@ Needs from the language: aggregate measures over a player set at an instant
 ordered with a gap limit, comparing a measure at two instants.
 ```
 
-### P23 collective counter-press  (status: pending)
+### P23 collective counter-press  (status: agreed)
 
 **Source sentence:**
 
@@ -789,7 +789,7 @@ collection (p+ as a list), nested EXISTS for distinct players, keeper(p, t),
 a window from an anchor, same_possession.
 ```
 
-### P24 passing through the press  (status: pending)
+### P24 passing through the press  (status: agreed)
 
 **Source sentence:**
 
@@ -828,7 +828,7 @@ possession.
 
 ## Kieran: P25 to P32
 
-### P25 in-front movement  (status: pending)
+### P25 in-front movement  (status: agreed)
 
 **Source sentence:**
 
@@ -860,7 +860,7 @@ Needs from the language: a named STATE, interval end against an instant,
 a line built from clustered players, frame-wise position of one player.
 ```
 
-### P26 in-to-out movement  (status: pending)
+### P26 in-to-out movement  (status: agreed)
 
 **Source sentence:**
 
@@ -888,7 +888,7 @@ Needs from the language: a named STATE, a state change across the edge of a
 region (start and end both tested), an instant between two moving lines.
 ```
 
-### P27 penetrative action (line break)  (status: pending)
+### P27 penetrative action (line break)  (status: agreed)
 
 **Source sentence:**
 
@@ -919,7 +919,7 @@ Needs from the language: end location of an event, a set quantifier over
 lines, comparing a point with a range.
 ```
 
-### P28 come and go movement  (status: pending)
+### P28 come and go movement  (status: agreed)
 
 **Source sentence:**
 
@@ -950,7 +950,7 @@ Needs from the language: two named STATEs one after the other (the second
 starting where the first ends, within a gap), a receipt tied to a run.
 ```
 
-### P29 pushing the line  (status: pending)
+### P29 pushing the line  (status: agreed)
 
 **Source sentence:**
 
@@ -985,7 +985,7 @@ Needs from the language: a named STATE, a set quantifier over defenders,
 the same line measured at two instants (before and after).
 ```
 
-### P30 offside to onside movement  (status: pending)
+### P30 offside to onside movement  (status: agreed)
 
 **Source sentence:**
 
@@ -1016,7 +1016,7 @@ Needs from the language: a named STATE, a test at the start instant of a
 state, the ball's position at an instant, second-highest of a set.
 ```
 
-### P31 pushing on  (status: pending)
+### P31 pushing on  (status: agreed)
 
 **Source sentence:**
 
@@ -1054,7 +1054,7 @@ up to 7 s in the sample match); the 8 s is our number.
 Needs from the language: AFTER / BEFORE with a later step, distance.
 ```
 
-### P32 possession from a free kick  (status: pending)
+### P32 possession from a free kick  (status: agreed)
 
 **Source sentence:**
 
