@@ -15,6 +15,10 @@
 --     one to press
 --   * "recognise that the ball is going to be played" is intent, so only the
 --     timing and the distance are matched
+--   * "winger" and "full-back" are not tested: any of our players can be the
+--     presser and any of their players the receiver. Position labels are not
+--     in every source (360 frames and Metrica have none), and a position worked
+--     out from coordinates would be unreliable, so the roles are dropped
 --   * 360 frame of the pressure is not needed: events only
 --   * the page's example follows a press that forces the pass (the second half
 --     of P01); that earlier press is not required here
