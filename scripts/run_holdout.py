@@ -64,8 +64,19 @@ def main():
     else:
         mids = [DEFAULTS[a.source][1]]
     jobs = [(a.source, data, mid, side, pid) for pid in PIDS for mid in mids for side in ("home", "away")]
+    # every finished job is appended to <out>.jsonl at once; rerunning skips those jobs
+    log = Path(a.out + ".jsonl") if a.out else None
+    runs = [json.loads(x) for x in log.read_text().splitlines()] if log and log.exists() else []
+    done = {(r["pid"], r["match"], r["us"]) for r in runs}
+    jobs = [j for j in jobs if (j[4], j[2], j[3]) not in done]
+    jobs.sort(key=lambda j: j[4] == "P39")   # the slowest query last
     with Pool(a.j) as p:
-        runs = p.map(work, jobs, chunksize=1)
+        for r in p.imap_unordered(work, jobs, chunksize=1):
+            runs.append(r)
+            if log:
+                with log.open("a") as f:
+                    f.write(json.dumps(r) + "\n")
+            print(f"{len(runs)} {r['pid']} {r['match']} {r['us']} {r['secs']}s", file=sys.stderr, flush=True)
     if a.out:
         Path(a.out).write_text(json.dumps(runs))
 

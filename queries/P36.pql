@@ -17,6 +17,9 @@
 --     next sentence of the paper (P37), so it is not repeated here; a
 --     transition that really ended that way is returned until a later end
 --   * a transition with no end event in the match is not returned
+--   * second syntax fix, before any result was seen: the end definition is used
+--     as the step type. The first form passed the step's own name inside its
+--     test, which check accepts but the interpreter cannot run
 --
 -- Needs from the language: "the first of several endings" written as a
 -- negation over the same test between the start and the end.
@@ -31,6 +34,6 @@ DEFINE ends_transition(x) AS
 PATTERN offensive_transition ON match M:
   g : turnover(team = US);
   a : pass(team = US, outcome = succeeded);
-  e : event(ends_transition(e))
-  WHERE NOT EXISTS z : event(ends_transition(z)) BETWEEN g.t AND e.t
+  e : ends_transition()
+  WHERE NOT EXISTS z : ends_transition() BETWEEN g.t AND e.t
   RETURN clip(g.t, e.t);
