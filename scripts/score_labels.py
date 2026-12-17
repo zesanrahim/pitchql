@@ -1,6 +1,6 @@
 """Score label-backed corpus queries against StatsBomb's own labels (docs/scoring.md).
 
-  python3 scripts/score_labels.py [--data data/statsbomb] [--matches ID,ID,...]
+  python3 scripts/score_labels.py [--data data/statsbomb] [--matches ID,ID,...]   (default: every match in the data folder)
                                   [--out disagreements.json] [-j N]
 
 Each query runs on every match with both teams as US. The query's answer is compared
@@ -26,7 +26,6 @@ from pitchql.__main__ import load  # noqa: E402
 from pitchql.evaluate import run_pattern  # noqa: E402
 from pitchql.load_statsbomb import load_match  # noqa: E402
 
-DEFAULT_MATCHES = [3795506, 3788741, 3788742, 3788743, 3788744, 3788745, 3788746, 3788747, 3788748]
 
 # pattern: (provider label, unit, step that holds the unit, label test on an Event)
 SCORED = {
@@ -90,11 +89,15 @@ def work(job):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default=str(ROOT / "data" / "statsbomb"))
-    ap.add_argument("--matches", default=",".join(map(str, DEFAULT_MATCHES)))
+    ap.add_argument("--matches", help="comma-separated match ids (default: every match in matches_*.json with files in --data)")
     ap.add_argument("--out", help="write every unit (found / missed / extra) as JSON")
     ap.add_argument("-j", type=int, default=4)
     a = ap.parse_args()
-    mids = [int(x) for x in a.matches.split(",")]
+    if a.matches:
+        mids = [int(x) for x in a.matches.split(",")]
+    else:   # every match listed in a matches_*.json file whose events and 360 file are present
+        listed = [m["match_id"] for f in sorted(Path(a.data).glob("matches_*.json")) for m in json.loads(f.read_text())]
+        mids = [i for i in listed if (Path(a.data) / f"events_{i}.json").exists() and (Path(a.data) / f"360_{i}.json").exists()]
     jobs = [(a.data, mid, side) for mid in mids for side in ("home", "away")]
     with Pool(a.j) as p:
         runs = p.map(work, jobs, chunksize=1)
