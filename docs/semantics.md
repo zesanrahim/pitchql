@@ -43,8 +43,8 @@ Where each field comes from:
 |---|---|---|---|
 | `id` | `match_id` | `MatchId` (e.g. `DFL-MAT-J03WMX`) | sample game number (1, 2, 3), prefixed `metrica-` |
 | `home`, `away` | `home_team`, `away_team` (id and name) | match info `HomeTeamId` / `GuestTeamId` and names | `Home`, `Away` (no names, anonymised) |
-| `periods` | `Half Start` / `Half End` events per `period` | start from the `KickOff` event of each `GameSection` (1.7); end from the last tracked frame of the period (to verify) | first and last frame of each `Period` value in the tracking file |
-| `events` | events file, ordered by `index` | events file, sorted by time then `EventId` (1.7), `Delete` events applied | Metrica event file, if present (to verify once `data/` is restored) |
+| `periods` | `Half Start` / `Half End` events per `period` | start from the `KickOff` event of each `GameSection` (1.7); end from the last tracked frame of the period (verified Dec 15: it ends 6-8 s after the `FinalWhistle` event in match J03WMX) | first and last frame of each `Period` value in the tracking file |
+| `events` | events file, ordered by `index` | events file, sorted by time then `EventId` (1.7), `Delete` events applied | Metrica event file (verified Dec 15: Sample Game 1 has one, 1,745 rows) |
 | `frames360` | 360 file, joined on `event_uuid` = event `id`; empty if the match has no 360 data | none | none |
 | `tracking` | none | positions file, joined on frame number `N` | tracking files (home and away), joined on frame number |
 | `pitch` | not given: assume 105 x 68 | match info `PitchX`, `PitchY` | not given: assume 105 x 68 (sample README) |
@@ -74,7 +74,7 @@ Where each field comes from:
 
 **[PROPOSED by Kieran, to be approved] Edits to 1.1 now that IDSSE and Metrica are both used (D-001, D-002 to D-007):**
 - `Match.source` is `statsbomb | idsse | metrica` (applied in the record above), and `tracking` comes from IDSSE or Metrica. The table above now has an IDSSE column [PROPOSED review edit]; IDSSE fields are also given in 1.5, 1.6 and 1.7.
-- The "never joined" rule becomes: events and tracking join only within one source and one match. IDSSE ships its own synced events, and Metrica has its own event file (to verify), so P04, P18 and P21 run on either with its own events. StatsBomb is never mixed with tracking (D-007). [PROPOSED review edit]
+- The "never joined" rule becomes: events and tracking join only within one source and one match. IDSSE ships its own synced events, and Metrica has its own event file (verified Dec 15), so P04, P18 and P21 run on either with its own events. StatsBomb is never mixed with tracking (D-007). [PROPOSED review edit]
 - IDSSE events lack Pressure, Carry, Ball Receipt and Dribble events, so those are derived from tracking on IDSSE (D-019).
 - Dead-ball stops inside a period do not break a pattern; only a period boundary does (D-005).
 - The other 1.1 choices (one match, `US` run both ways, periods 1-4, derived score) are kept as written (D-002, D-003, D-004, D-006).
@@ -142,7 +142,7 @@ Where each part comes from:
 |---|---|---|
 | `id` | `player.id` | tracking column name (`Player1` ... `Player28`), prefixed `metrica-` |
 | `team` | team of the `Starting XI` or `Substitution` event that brings the player on | which tracking file (home or away) the column is in |
-| `keeper` | position `Goalkeeper` in `Starting XI`, `Tactical Shift` and `Substitution` events | not given; must be inferred (to verify on the sample) |
+| `keeper` | position `Goalkeeper` in `Starting XI`, `Tactical Shift` and `Substitution` events | not given; must be inferred (verified Dec 15: the loader takes the player deepest toward their own goal in period 1, `Player11` and `Player25` in Sample Game 1) |
 | `on_pitch` | from `Starting XI`, `Substitution`, `Player Off` / `Player On`, and red cards | position is not `NaN` in the tracking file |
 | name, shirt number | `player.name`, `jersey_number` (into `meta`) | shirt number from the tracking header (into `meta`) |
 
@@ -171,7 +171,7 @@ Where each part comes from:
 - Depends on: the total-order rule (open question above).
 - **[PROPOSED by Kieran, to be approved]** Adopted as written (D-016). The total-order rule it depends on is now proposed in 1.7 as (`period`, `t`, `seq`). The last sentence ("a tracking frame sees every change from events at an earlier or equal time") is now backed by the event-to-frame rule in 1.7: frame `k` sees every event with `t <= t_k`.
 
-**Metrica: on the pitch from first to last tracked frame (proposed).** A Metrica player is on the pitch from their first non-`NaN` frame to their last non-`NaN` frame in each period. A `NaN` inside that span means the player is on the pitch but their position is unknown, so conditions on that player's position evaluate to unknown, as for a player outside the 360 visible area. If the Metrica event file has substitution events, they are used instead (to verify).
+**Metrica: on the pitch from first to last tracked frame (proposed).** A Metrica player is on the pitch from their first non-`NaN` frame to their last non-`NaN` frame in each period. A `NaN` inside that span means the player is on the pitch but their position is unknown, so conditions on that player's position evaluate to unknown, as for a player outside the 360 visible area. If the Metrica event file has substitution events, they are used instead (verified Dec 15: Sample Game 1's event file has none, so the frame spans are used).
 - Why: a `NaN` can mean "substituted off" or "not tracked for a moment", and the two must not be confused. A substituted player cannot come back on, so a player's span has no real gaps from substitutions.
 - Known limit: a temporary exit (e.g. injury treatment) also shows as a `NaN` gap, so the player counts as on the pitch with an unknown position while actually off. This can turn a definite answer into unknown, but never into a wrong true or false.
 - Rejected: treating every `NaN` frame as off the pitch. A short tracking dropout would then remove a player from counts such as P01's.
@@ -191,7 +191,7 @@ An **event** is one recorded thing in the match data (a pass, a tackle, a shot).
 
 **Missing values (D-022):** a field is a value, **none** (does not apply, so a condition is false) or **unknown** (source should have it, so a condition is unknown).
 
-**Source loading notes:** IDSSE events include 108 `Delete` events that retract earlier events; apply them at load (D-007). IDSSE goals come from `ShotAtGoal/SuccessfulShot` (own goals still to check) (D-006).
+**Source loading notes:** IDSSE events include 108 `Delete` events that retract earlier events; apply them at load (D-007). (Verified Dec 15: none of their `EventId`s matches another event, so the file already has the deletions applied and the loader just drops them.) IDSSE goals come from `ShotAtGoal/SuccessfulShot` (own goals still to check) (D-006).
 
 ### 1.5 Frame **[confirmed by Kevin, including the items tagged proposed below; team not yet confirmed]**
 
@@ -221,14 +221,14 @@ Where each part comes from:
 |---|---|---|
 | `kind` | `freeze` | `tracking` |
 | `time` | inherits its event's time (1.7) | frame time, one frame every 0.04 s (1.7) |
-| `ball` | the event's `location` (the freeze frame has no ball entry; to verify) | ball position in the frame; Metrica can be `NaN` |
+| `ball` | the event's `location` (the freeze frame has no ball entry; verified Dec 15: entries have only `teammate`, `actor`, `keeper`, `location`) | ball position in the frame; Metrica can be `NaN` |
 | `seen` | `visible_area` polygon | whole pitch |
 | `players` | `freeze_frame` positions | every player on the pitch (1.3); Metrica players with `NaN` are listed with `loc` unknown |
 | `team` | `teammate` flag, read against the actor's team (1.3) | which team the tracking column belongs to |
 | `player` | none, except the actor, via the event (1.3) | player id (IDSSE) or column name (Metrica) |
 | `keeper` | `keeper` flag | `keeper(p, t)` from 1.3 |
 
-Not every event has a 360 frame (to verify on the sample), so `frames360` (1.1) can be empty for an event.
+Not every event has a 360 frame (verified Dec 15: 4,303 of 4,796 events in match 3795506, 90%), so `frames360` (1.1) can be empty for an event.
 
 **A frame is one instant (proposed).** It stores positions only. Anything over time (a velocity, a line-breaking run, compactness collapsing) is built from a sequence of frames, with interval meaning given in sections 2 and 4.
 - Why: the program document asks for interval-valued state, and tracking frames already form the sequence. Storing intervals inside a frame would duplicate that.
@@ -288,7 +288,7 @@ Conversions into canonical (before any direction handling):
 - StatsBomb: `x_m = (x - 60) * L / 120`, `y_m = (40 - y) * W / 80` (y flipped, see below; `L` = 105, `W` = 68 assumed)
 - IDSSE events: `x_m = x - L/2`, `y_m = y - W/2` (no flip, verified below; the sample match has 105 x 68)
 - IDSSE tracking: none (no flip, verified below)
-- **[PROPOSED review edit]** Metrica: `x_m = (x - 0.5) * L`, `y_m = (0.5 - y) * W` (y flipped because y runs down from the top; to verify). `L` = 105 and `W` = 68 are an assumption from the README, not a measurement. Every metre threshold on Metrica (for example speed in m/s) inherits it, so report it as a known error source.
+- **[PROPOSED review edit]** Metrica: `x_m = (x - 0.5) * L`, `y_m = (0.5 - y) * W` (y flipped because y runs down from the top; to verify. Dec 15: x is verified, every shot lands at the goal the team attacks; y is still taken from the README). `L` = 105 and `W` = 68 are an assumption from the README, not a measurement. Every metre threshold on Metrica (for example speed in m/s) inherits it, so report it as a known error source.
 
 **+y is the attacker's left (decided).** Reason: the number matches the word, so "on the left side" is `y > 0`. Rejected: StatsBomb's raw convention, where +y is the attacker's right.
 
@@ -320,7 +320,7 @@ How each source converts to (`period`, `t`):
 | IDSSE tracking | wall-clock `T` (UTC), frame counter `N` | same as events, after converting to a common timezone |
 | Metrica | `Time [s]` keeps counting across periods (period 2 starts at 2885.4 s) | `t` = `Time [s]` minus the time of the first frame of that period |
 
-**To verify:** that the IDSSE kick-off event time and the first tracked frame agree closely enough to use as the period start (they may differ by a fraction of a second).
+**Verified Dec 15:** the IDSSE kick-off event time and the first tracked frame agree to within 0.4 s (first frame at t = 0.37 s in period 1, -0.03 s in period 2, match J03WMX), and the passer's tracked position is closest to the event location with no clock shift.
 
 **Ordering and ties (decided for now, revisit after hand-checking tied cases in the viewer).** Two rules:
 1. **Sequencing ("then") uses a total order** on (`period`, `t`, `seq`). `seq` is a tie-break number assigned by each source's loader, so events with equal `t` still have a definite order.
@@ -920,7 +920,7 @@ Template:
 - **Decision:** a freeze frame takes the time of its event (1.7). The ball is put at the event's `location` only for events where the actor touches the ball; for other types (pressure, block, foul, dribbled past) the ball is unknown. [PROPOSED review edit]
 - **Why:** the freeze frame has neither time nor ball, and a pressure's location is the presser, not the ball.
 - **Consequence:** an approximation for "ahead of the ball" patterns on StatsBomb (P01).
-- **Status:** confirmed by Kevin; team not yet confirmed. Ball entry to verify when `data/` is restored.
+- **Status:** confirmed by Kevin; team not yet confirmed. Ball entry verified Dec 15: there is none (see 1.5).
 
 ### D-027: Unseen players: a condition is true, false or unknown by trying every placement (1.5)
 - **Decision:** the unseen players of a team are those on the pitch (1.3) but not listed in the frame. A condition is true if it holds for every way of placing them outside `seen`, false if for none, and unknown otherwise. Conditions combine with three-valued AND, OR and NOT. Counts and order measures are computed as a lowest and highest possible value. A missing frame means `seen` is empty.
