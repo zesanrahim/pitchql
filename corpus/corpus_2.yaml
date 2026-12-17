@@ -60,9 +60,8 @@ patterns:  # 32 patterns
     split: "design"
     checked_by:
       checker: "Kevin"
-      status: "agreed"
-      date: "2026-12-17"
-      note: "Relayed by the session user: the checker read the sentence and query and agrees. Entered by Claude Code, not by the checker."
+      status: "pending"
+      note: "Reset 2026-12-17. The earlier agreed entry was relayed, not entered by the checker. The query returns only the first pressing action after each turnover, but its own header says every pressing action should be its own match (marked TO REWRITE). It also counts lost aerial duels as pressing. See docs/scoring.md, P02 findings 1 and 2."
     provider_label: "counterpress"
     notes: >-
       Spec does not say which clock the 5 s uses, what counts as a turnover,

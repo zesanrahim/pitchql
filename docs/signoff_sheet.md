@@ -39,7 +39,7 @@ count, pass direction, a regain macro, time difference, counting players at
 an instant.
 ```
 
-### P02 counterpress  (status: agreed)
+### P02 counterpress  (status: pending)
 
 **Source sentence:**
 
