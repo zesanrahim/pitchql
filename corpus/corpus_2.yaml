@@ -1,4 +1,4 @@
-# PitchQL requirements corpus, version 0.3.0.
+# PitchQL requirements corpus, version 0.4.0.
 # Derived from corpus/corpus.json (v0.1.0, 44 patterns), which is kept unchanged as the record.
 # Dropped (12, old labels): P10, P11, P18, P22, P25, P26, P29, P33, P35, P42, P43, P44.
 #   P42, P43, P44, P25: same shape as P06 (restart passage of play); still used in the StatsBomb flag experiment.
@@ -6,9 +6,9 @@
 #   P11, P18, P22, P26: removed on the team's request (no reason recorded).
 # Patterns are renumbered P01-P32 in the old order. `legacy_id` holds the label from corpus.json.
 
-version: "0.3.0"
+version: "0.4.0"
 freeze_date: "2026-12-13"
-patterns:  # 32 patterns
+patterns:  # 32 design patterns (P01-P32) and 8 holdout patterns (P33-P40, added 2026-12-17, after the freeze)
   - id: "P01"
     legacy_id: "P01"
     source:
@@ -898,3 +898,157 @@ patterns:  # 32 patterns
       Free kicks cover shots at goal, crosses into the box and quick restarts,
       so the starting event needs a rule (a pass or shot with set-piece type
       free kick). The spec does not say when the 'passage of play' ends.
+
+  - id: "P33"
+    source:
+      identifier: >-
+        10.1080/24748668.2025.2473799 (Peters, Parmar, Davies, James; Int. J. Performance Analysis in Sport, 2026)
+      type: "paper"
+      retrieved: "2026-12-17"
+    verbatim: >-
+      A successful counterpress was hence labelled whereby a team applied a sustained pressure which forced a change in possession (won the ball back) within 6 s of losing possession in the opposition’s final third.
+    paraphrase: >-
+      A team loses possession in the opponent's final third, applies sustained pressure, and wins the ball back within 6 seconds of the loss.
+    concept: "successful counterpress"
+    constructs: [event_predicate, spatial_predicate, sequence, time_window, possession_scope]
+    data_model: "events"
+    split: "holdout"
+    provider_label: null
+    notes: >-
+      Depends on 'sustained pressure', which the paper defines in the next entry (P34).
+
+  - id: "P34"
+    source:
+      identifier: >-
+        10.1080/24748668.2025.2473799 (Peters, Parmar, Davies, James; Int. J. Performance Analysis in Sport, 2026)
+      type: "paper"
+      retrieved: "2026-12-17"
+    verbatim: >-
+      Therefore, all passes within a 6-s window following a possession loss were analysed and where the proportion of pressured passes was greater than or equal to 50%, a sustained pressure was labelled.
+    paraphrase: >-
+      After a possession loss, look at the passes in the next 6 seconds. If at least half of them were made under pressure, label it sustained pressure.
+    concept: "sustained pressure"
+    constructs: [event_predicate, sequence, time_window, set_quantifier, repetition]
+    data_model: "events"
+    split: "holdout"
+    provider_label: null
+    notes: >-
+      The paper does not say whose passes are counted; we read it as the opponent's passes after our loss.
+
+  - id: "P35"
+    source:
+      identifier: >-
+        10.1080/24748668.2025.2473799 (Peters, Parmar, Davies, James; Int. J. Performance Analysis in Sport, 2026)
+      type: "paper"
+      retrieved: "2026-12-17"
+    verbatim: >-
+      The prevention of counter attacking opportunities was split into two labels: 1) the concession of territory or final third entries within 15 s of possession loss and 2) shot concession within 20 s of possession loss
+    paraphrase: >-
+      After we lose possession, the opponent either enters our final third within 15 seconds or has a shot within 20 seconds.
+    concept: "concession after a possession loss"
+    constructs: [event_predicate, spatial_predicate, sequence, time_window]
+    data_model: "events"
+    split: "holdout"
+    provider_label: null
+    notes: >-
+      'Concession of territory' is not defined; we read it as the opponent entering our final third. The sentence ends with a table reference in the source that was dropped.
+
+  - id: "P36"
+    source:
+      identifier: >-
+        10.1177/17479541251389831 (Forcher, Forcher, Altmann, Woll; Int. J. Sports Science & Coaching, 2026)
+      type: "paper"
+      retrieved: "2026-12-17"
+    verbatim: >-
+      They started with a gain of possession (with a minimum of one successful on ball action, e.g. pass) of the defending team during open play and ended whenever the ball got out of play, gameplay was interrupted (e.g. foul, offside), the opposing team regained the ball, or the phase of play switched to a controlled possession (offensive play).
+    paraphrase: >-
+      An offensive transition starts when a team gains possession in open play and completes at least one successful on-ball action. It ends at the first of: the ball goes out of play, play is interrupted, the opponent regains the ball, or the phase switches to controlled possession (P37).
+    concept: "offensive transition"
+    constructs: [event_predicate, sequence, negation, interval_predicate, possession_scope, nested_window]
+    data_model: "events"
+    split: "holdout"
+    provider_label: null
+    notes: >-
+      Sentence begins with 'They', meaning the offensive transitions defined in the sentence before it. Ends on a disjunction of four conditions.
+
+  - id: "P37"
+    source:
+      identifier: >-
+        10.1177/17479541251389831 (Forcher, Forcher, Altmann, Woll; Int. J. Sports Science & Coaching, 2026)
+      type: "paper"
+      retrieved: "2026-12-17"
+    verbatim: >-
+      In detail, the playing phase of offensive transition shifted to controlled possession whenever the team gaining possession executed either two consecutive backward passes or two actions while all 10 opposing players were positioned behind the ball.
+    paraphrase: >-
+      An offensive transition becomes controlled possession when the team that gained the ball makes two backward passes in a row, or makes two actions while all 10 opposing players are behind the ball.
+    concept: "end of an offensive transition"
+    constructs: [event_predicate, sequence, repetition, set_quantifier, spatial_predicate, partial_visibility]
+    data_model: "events_360"
+    split: "holdout"
+    provider_label: null
+    notes: >-
+      'All 10 opposing players' needs every opponent seen; on 360 frames this can be unknown. 'Backward' is not defined (we read it as toward their own goal). Goalkeeper is not mentioned (10 players, so we read it as without the goalkeeper).
+
+  - id: "P38"
+    source:
+      identifier: >-
+        10.3389/fpsyg.2019.03040 (Fernandez-Navarro, Ruiz-Ruiz, Zubillaga, Fradua; Frontiers in Psychology, 2020)
+      type: "paper"
+      retrieved: "2026-12-17"
+    verbatim: >-
+      An entry into the penalty area was defined as an event that takes place either when the team in possession of the ball passed it into the opponent’s penalty area (regardless of whether the pass was received by a teammate) or when a player in possession of the ball entered into that area of the pitch.
+    paraphrase: >-
+      A penalty-area entry is a pass by the team in possession that ends in the opponent's penalty area (received or not), or a carry by a player that enters that area.
+    concept: "penalty-area entry"
+    constructs: [event_predicate, spatial_predicate]
+    data_model: "events"
+    split: "holdout"
+    provider_label: null
+    notes: >-
+      The carry case needs the start outside and the end inside the area.
+
+  - id: "P39"
+    source:
+      identifier: >-
+        10.1080/24748668.2019.1602439 (Kim, James, Parmar, Ali, Vučković; Int. J. Performance Analysis in Sport, 19(3), 302-312, 2019, p. 306)
+      type: "paper"
+      retrieved: "2026-12-17"
+    verbatim: >-
+      The attacking team had a greater or equal number of players, compared to the defending team, between the ball and the opponent’s goal line as long as the number of active defenders was less than 5
+    paraphrase: >-
+      At an instant, the attacking team has at least as many players between the ball and the opponent's goal line as the defending team, and the defending team has fewer than 5 active defenders.
+    concept: "ratio of attackers to defenders"
+    constructs: [spatial_predicate, set_quantifier, partial_visibility]
+    data_model: "events_360"
+    split: "holdout"
+    provider_label: null
+    notes: >-
+      The paper's next paragraph says active defenders are the opposing players behind or in line with the ball. It does not say whether the goalkeeper counts. Positions of both teams are needed, so some players may be unseen on a 360 frame. The paper is paywalled; the sentence was read through library access.
+
+  - id: "P40"
+    source:
+      identifier: >-
+        https://theanalyst.com/articles/playing-styles-top-five-european-leagues-stats
+        (Ryan Benson, Opta Analyst, "How Do Playing Styles Change Across the
+        Top European Leagues?", published 2024-10-18)
+      type: "match_analysis"
+      retrieved: "2026-12-17"
+    verbatim: >-
+      An aspect of pressing in a broader sense that has been popularised as a
+      result is the high turnover, which is simply winning the ball back from
+      your opponents within 40 metres of their goal line.
+    paraphrase: >-
+      A team wins the ball back from the opponent at a point within 40 metres of
+      the opponent's goal line.
+    concept: "high turnover"
+    constructs: [event_predicate, spatial_predicate]
+    data_model: "events"
+    split: "holdout"
+    provider_label: null
+    notes: >-
+      Data-analysis writing about league playing styles, not a report on one
+      match. The sentence does not say 'open play' or what counts as winning the
+      ball back; Opta's own definitions page (a design-type source) says a high
+      turnover is a possession that starts in open play within 40 metres. We use
+      only this sentence. Replaced an earlier candidate (third-man run) that was
+      not specific enough.
