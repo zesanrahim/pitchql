@@ -33,6 +33,6 @@ Per-question status is tracked in `docs/feedback.md`. This page gives the short 
 - **Caveat:** D-001 is still marked proposed. Zesan and Bashir have not confirmed it.
 
 ### Other changes
-- **Corpus:** 32 patterns (`corpus/corpus_2.yaml` v0.3.0, P01-P32), down from 44 in the first corpus. 32 is below the program's 30-50 range only at the low end of our own 30-35 plan; the proposal already noted this.
+- **Corpus:** 32 patterns (`corpus/corpus_2.yaml` v0.3.0, P01-P32), down from 44 in the first corpus. The proposal planned 30-35, at the low end of the program's 30-50.
 - **Tracking patterns have no labels.** Only the event patterns (about 11) can be scored against StatsBomb labels. Tracking patterns are checked by hand on sampled matches.
 - **Speed is computed from positions,** not taken from IDSSE's own speed field, so both sources mean the same and the check stays independent (D-025).
