@@ -144,6 +144,8 @@ What the data does not show: that the pressure *caused* the back-pass. The query
 
 Only four of the ten true matches have been read event by event, and none of the unknown ones.
 
+**Checked against the StatsBomb files (Dec 15).** `tests/test_press_trap_real.py` reads matches 3788770 and 3788769 and checks every row of both tables (event, time, team, type, start and end location), the players ahead of the ball at the regain, and that the interpreter returns each match as true with the clip above. All agree. The test is skipped unless the two matches are downloaded (commands in its docstring). In 3788770 the interpreter finds a second press-trap, not traced here (Netherlands, second half, regain #2656 at about 18:40).
+
 ## Offline compilation
 
 How a compiler could turn the query into one database query. This is a paper design for P3-a2; no compiler is built here.
