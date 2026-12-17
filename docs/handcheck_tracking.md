@@ -2,7 +2,7 @@
 
 Tracking answers have no provider label, so they cannot be scored (`docs/scoring.md`). This is the check instead (`docs/interpreter.md`, tracking table).
 
-Reproduce: `python3 scripts/handcheck_tracking.py metrica` and `python3 scripts/handcheck_tracking.py idsse` (needs `data/metrica` and `data/idsse`, see `docs/loader_tracking.md`; about 3 min and 6 min).
+Reproduce: `python3 scripts/handcheck_tracking.py metrica` and `python3 scripts/handcheck_tracking.py idsse` (needs `data/metrica` and `data/idsse`, see `docs/loader_tracking.md`; several minutes each, mostly the interpreter run).
 
 ## Method
 
@@ -35,7 +35,7 @@ In all 18, the interval edges sit on events: `w` or `n` starts at the other team
    Whether a stoppage should count is a definition question (it affects P22 and every `has_ball`). Worth a line in `docs/semantics.md` 1.8.
 2. **A loose ball stays with its last team.** For example at 10:12 the other team loses the ball (620.8 s) and our interception comes at 625.8 s; the interval runs to 625.9. This follows 1.8 and is consistent, but it is a choice.
 3. **The possession filter does most of the work.** Geometry alone (wide for 1 s, then narrow for 3 s within 10 s) gives 37 / 31 candidates on Metrica and 33 / 44 on IDSSE. The interpreter returns 11 / 7 and 4 / 7. The filtered-out candidates were not checked, so I can't say the filter is right in the other direction (completeness).
-4. **Edge times.** The 0.1 s printing hides frame-level errors. Both the Metrica and IDSSE edge frames come out within the margin, but a one-frame shift would not be caught.
+4. **Edge times are not checked.** Only the inside of each interval is tested (2-frame margin), so an interval that ends a frame or two too early or late would not be caught. On Metrica P22 the edges sit on event times to within 0.1 s, which I read by hand.
 
 ## Not checked
 
