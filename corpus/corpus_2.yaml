@@ -1028,28 +1028,27 @@ patterns:  # 32 design patterns (P01-P32) and 8 holdout patterns (P33-P40, added
   - id: "P40"
     source:
       identifier: >-
-        https://learning.coachesvoice.com/cv/third-man-runs-football-tactics-explained-gasperini-guardiola/
-        (Ali Tweedale, The Coaches' Voice, "Third-man runs: football tactics
-        explained", published 2022-01-13)
-      type: "coaching_writing"
+        https://theanalyst.com/articles/playing-styles-top-five-european-leagues-stats
+        (Ryan Benson, Opta Analyst, "How Do Playing Styles Change Across the
+        Top European Leagues?", published 2024-10-18)
+      type: "match_analysis"
       retrieved: "2026-12-17"
     verbatim: >-
-      A third-man run happens when the team in possession attracts an opponent
-      towards the ball. Two players exchange passes before a third makes an
-      off-the-ball run into space to receive.
+      An aspect of pressing in a broader sense that has been popularised as a
+      result is the high turnover, which is simply winning the ball back from
+      your opponents within 40 metres of their goal line.
     paraphrase: >-
-      Two players of the same team exchange passes. A third player then makes
-      an off-the-ball run into space and receives the ball.
-    concept: "third-man run"
-    constructs: [event_predicate, sequence, kinematic_predicate, spatial_predicate]
-    data_model: "events_and_tracking"
+      A team wins the ball back from the opponent at a point within 40 metres of
+      the opponent's goal line.
+    concept: "high turnover"
+    constructs: [event_predicate, spatial_predicate]
+    data_model: "events"
     split: "holdout"
     provider_label: null
     notes: >-
-      Not very specific: no distances, no time limit, 'into space' is not
-      defined, 'exchange passes' could mean A to B and back or two passes between
-      them, and the sentence does not say who passes to the third player. The
-      query will need placeholder numbers, listed in its header. 'Attracts an
-      opponent' is intent and is not tested. A coaching explainer, not a match
-      report (no match-analysis sentence was found), and the same publisher as
-      the design pattern P16.
+      Data-analysis writing about league playing styles, not a report on one
+      match. The sentence does not say 'open play' or what counts as winning the
+      ball back; Opta's own definitions page (a design-type source) says a high
+      turnover is a possession that starts in open play within 40 metres. We use
+      only this sentence. Replaced an earlier candidate (third-man run) that was
+      not specific enough.

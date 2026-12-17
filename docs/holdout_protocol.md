@@ -17,6 +17,6 @@ For each pattern: expressed or not (with the reason if not), the deviations list
 
 ## Stated limits
 - Eight patterns from six sources (three from one paper), chosen by us. A convenience sample.
-- Seven come from published papers and one (P40, third-man run) from a coaching explainer. The proposal also mentions match-analysis writing, and no such sentence was found. P40 is not very specific, so its query needs placeholder numbers. The Coaches' Voice also supplied a design pattern (P16).
+- Seven come from published papers and one (P40, high turnover) from an online data-analysis article. The proposal also mentions match-analysis writing; no sentence from a report on a single match was found, and P40 is the closest. Opta also supplied design patterns (P10-P12), from its definitions page rather than this article.
 - No labels exist for these patterns, so they are not scored for precision and recall.
 - Baseline comparisons (MATCH_RECOGNIZE, FlinkCEP, pandas) cover the design set only (D-066).
