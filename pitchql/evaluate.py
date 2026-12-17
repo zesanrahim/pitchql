@@ -1,13 +1,14 @@
-"""Naive reference evaluator over events and 360 frames (StatsBomb).
+"""Naive reference evaluator over events, 360 frames (StatsBomb) and 25 Hz tracking
+(Metrica, IDSSE).
 
-Meaning follows docs/semantics.md sections 1-2 and decisions D-027, D-033, D-047,
-D-050. Section 4 is not written yet; every place where this file had to pick a
-meaning is listed in docs/interpreter.md ("Choices the interpreter made"), so the
-interpreter does not define the language silently.
+Meaning follows docs/semantics.md sections 1-4 (frozen 2026-12-13). Where this file had
+to choose something the semantics leaves open (time step for speed, sampling grid for
+unseen players), the choice is listed in docs/interpreter.md ("Choices the interpreter
+made"), so the interpreter does not define the language silently.
 
-Naive on purpose: candidates are enumerated step by step, and WHERE conditions are
-checked as soon as the steps they name are bound (only a definite false prunes, so
-this does not change any answer).
+Naive on purpose: candidates are enumerated step by step, WHERE conditions are checked
+as soon as the steps they name are bound (only a definite false prunes, so this does not
+change any answer), and a STATE is evaluated at every frame.
 """
 from __future__ import annotations
 
@@ -73,6 +74,63 @@ class Zone:
     pred: Any                  # Point -> bool
 
 
+@dataclass(frozen=True)
+class Vec:                     # a velocity, m/s, canonical axes
+    x: float
+    y: float
+
+
+@dataclass(frozen=True)
+class Ivl:                     # an interval [start, end) of one period (1.10)
+    period: int
+    start: float
+    end: float
+
+    @property
+    def start_key(self):
+        return (self.period, self.start, -1)
+
+    @property
+    def end_key(self):
+        return (self.period, self.end, -1)
+
+
+class Pl(str):
+    """A player id that knows its team, and the instant it was read at if it came from an
+    event (`e.player`): that is the frame D-060 uses for its position."""
+    team: str = None
+    at: Any = None
+
+    def __new__(cls, pid, team, at=None):
+        o = super().__new__(cls, pid)
+        o.team, o.at = team, at
+        return o
+
+
+@dataclass
+class StateIntervals:
+    """A STATE's result (4.5): each possible interval after BRIDGE and FOR, with the
+    definite intervals inside it that pass FOR."""
+    items: List[Tuple[Ivl, List[Ivl]]]
+
+    def bindings(self):
+        for pos, defs in self.items:
+            if defs:
+                for d in defs:
+                    yield d, True
+            else:
+                yield pos, UNKNOWN
+
+    def holds_at(self, period, t):
+        r = False
+        for pos, defs in self.items:
+            if pos.period == period and pos.start <= t < pos.end:
+                r = UNKNOWN
+                if any(d.start <= t < d.end for d in defs):
+                    return True
+        return r
+
+
 @dataclass
 class PS:                      # PlayerSet (1.11) as seen in one frame, with filters still to apply
     role: str
@@ -129,6 +187,8 @@ def from_set(results: List[Any]):
 
 POS_NAMES = {"x", "y", "loc", "ball"}
 STEP = 1.0                     # metres between sample points used for unseen players (1.5)
+DIFF_FRAMES = 5                # speed and velocity: difference over 5 frames (0.2 s at 25 Hz), backward
+CARRIER_RADIUS = 2.0           # D-038
 LIB_ZONES = {
     "DefThird": lambda p, L, W: p[0] <= -L / 6,
     "MidThird": lambda p, L, W: -L / 6 <= p[0] <= L / 6,
@@ -198,6 +258,102 @@ class Context:
         self.period_end = {p.n: p.end for p in m.periods}
         self._samples: Dict[Any, List[Tuple[float, float]]] = {}
         self._build_possessions()
+        self.tr = m.tracking
+        self._frames: Dict[Tuple[int, int], Frame] = {}
+        self._carrier: Dict[Tuple[int, int], Any] = {}
+        self.poss_keys = [p.start.key for p in self.poss]
+        self.team_of: Dict[Any, str] = {}
+        for role in (US, OPP):
+            for pid, _ in m.starters.get(role, []):
+                self.team_of[pid] = role
+        for c in m.lineup_changes:
+            if c.on is not None:
+                self.team_of[c.on] = c.team
+        if self.tr is not None:
+            for tp in self.tr.periods.values():
+                for pid, (side, _, _, _) in tp.players.items():
+                    if pid in tp.span:
+                        self.team_of[pid] = US if side == self.tr.us_side else OPP
+
+    # ---- 25 Hz tracking (1.5, 1.7) ----
+    def frame_index(self, inst: "Inst"):
+        """(period, i) of the last tracking frame at or before the instant, or None."""
+        if self.tr is None or inst is None or inst is UNKNOWN:
+            return None
+        tp = self.tr.periods.get(inst.period)
+        i = tp.index_at(inst.t) if tp else None
+        return None if i is None else (inst.period, i)
+
+    def tframe(self, period: int, i: int) -> Frame:
+        k = (period, i)
+        f = self._frames.get(k)
+        if f is None:
+            if len(self._frames) > 2000:
+                self._frames.clear()
+            f = self._frames[k] = self.tr.frame(period, i)
+        return f
+
+    def pos(self, pid, period: int, i: int):
+        """A player's canonical position at frame i: None if off the pitch, UNKNOWN if missing."""
+        tp = self.tr.periods[period]
+        pl = tp.players.get(pid)
+        span = tp.span.get(pid)
+        if pl is None or span is None or not span[0] <= i <= span[1]:
+            return None
+        x, y = pl[2][i], pl[3][i]
+        if x != x or y != y:
+            return UNKNOWN
+        sg = self.tr.sign[period]
+        return (sg * x, sg * y)
+
+    def velocity(self, pid, period: int, i: int):
+        """Backward difference over DIFF_FRAMES (forward at the start of a period)."""
+        tp = self.tr.periods[period]
+        j = i - DIFF_FRAMES
+        a, b = (j, i) if j >= 0 else (i, min(tp.size - 1, i + DIFF_FRAMES))
+        p, q = self.pos(pid, period, a), self.pos(pid, period, b)
+        if p is None or q is None:
+            return None
+        if p is UNKNOWN or q is UNKNOWN or a == b:
+            return UNKNOWN
+        dt = (b - a) / tp.hz
+        return Vec((q[0] - p[0]) / dt, (q[1] - p[1]) / dt)
+
+    def poss_at(self, period: int, t: float):
+        """The possession (1.8) whose interval contains (period, t), or None."""
+        k = bisect.bisect_right(self.poss_keys, (period, t, float("inf"))) - 1
+        if k < 0:
+            return None
+        p = self.poss[k]
+        if p.period != period or not (p.start.t <= t < p.end.t):
+            return None
+        return p
+
+    def carrier(self, period: int, i: int):
+        """D-038: the nearest player of the team in possession within CARRIER_RADIUS of the ball."""
+        k = (period, i)
+        if k in self._carrier:
+            return self._carrier[k]
+        f = self.tframe(period, i)
+        poss = self.poss_at(period, f.t)
+        out = None
+        if f.ball is UNKNOWN:
+            out = UNKNOWN
+        elif poss is not None:
+            best = None
+            for pp in f.players:
+                if pp.team != poss.team:
+                    continue
+                if pp.loc is UNKNOWN:
+                    out = UNKNOWN
+                    continue
+                d = math.dist(pp.loc, f.ball)
+                if d <= CARRIER_RADIUS and (best is None or d < best[0]):
+                    best = (d, pp.player)
+            if best is not None:
+                out = Pl(best[1], poss.team)
+        self._carrier[k] = out
+        return out
 
     def zone(self, name: str, role: str = US) -> Zone:
         """A built-in zone, or one the author defined (fixed metres, US view; 1.9)."""
@@ -243,6 +399,8 @@ class Context:
 
     # samples of the pitch outside a frame's visible area (for unseen players, 1.5)
     def samples(self, frame: Optional[Frame]) -> List[Tuple[float, float]]:
+        if frame is not None and frame.kind == "tracking":
+            return []                       # the whole pitch is seen (1.5)
         key = id(frame) if frame is not None and frame.seen else None
         if key not in self._samples:
             pts, rest = [], []
@@ -261,6 +419,14 @@ class Context:
         return min(p[k] for p in pts), max(p[k] for p in pts)
 
     def player_set(self, role: str, inst: Inst) -> PS:
+        if inst is None or inst is UNKNOWN:
+            return inst
+        if self.tr is not None:            # tracking: every player on the pitch is listed (1.5)
+            fi = self.frame_index(inst)
+            if fi is None:
+                return None
+            f = self.tframe(*fi)
+            return PS(role, inst, f, [p for p in f.players if p.team == role], 0, 0)
         e = inst.ev
         if e is None:   # a clock instant: use the last event at or before it (1.7)
             i = bisect.bisect_right(self.clock, (inst.period, inst.t)) - 1
@@ -321,6 +487,10 @@ class Evaluator:
             if n.id in ("location", "end_location", "t", "team", "type", "restart", "outcome",
                         "subtype", "player", "recipient", "period"):
                 return self.field(me, n.id)
+        if isinstance(me, Pl) and n.id == "team":
+            return me.team
+        if isinstance(me, Poss) and n.id in ("team", "start", "end", "period"):
+            return getattr(me, n.id)
         if isinstance(me, PlayerPos):
             if n.id in ("x", "y"):
                 return me.loc if me.loc is UNKNOWN else Q(me.loc[0 if n.id == "x" else 1], "m")
@@ -345,6 +515,9 @@ class Evaluator:
         if name == "t":
             return Inst(e.period, e.t, e)
         v = getattr(e, name)
+        if name in ("player", "recipient") and isinstance(v, str):
+            team = e.team if name == "player" else self.ctx.team_of.get(v, e.team)
+            return Pl(v, team, Inst(e.period, e.t, e))
         if name == "location" or name == "end_location":
             return v
         return v
@@ -375,6 +548,15 @@ class Evaluator:
                 return Q(o.t, "s")
         if isinstance(o, PlayerPos):
             return self.e_Name(Name(a), {"__self__": o})
+        if isinstance(o, Vec):
+            return Q(o.x if a == "x" else o.y, "m/s")
+        if isinstance(o, Ivl):
+            if a in ("start", "end"):
+                return Inst(o.period, getattr(o, a))
+            if a == "period":
+                return Q(o.period, "")
+        if isinstance(o, str) and a == "team":       # a player id
+            return o.team if isinstance(o, Pl) else self.ctx.team_of.get(o, UNKNOWN)
         raise EvalErr(f"{show(n)}: no part {a} on {type(o).__name__}")
 
     # arithmetic
@@ -442,6 +624,14 @@ class Evaluator:
                 res = UNKNOWN
             else:
                 res = bool(r.pred(l))
+        elif isinstance(r, Ivl):                    # t IN i: start <= t < end (1.10)
+            i = self.ctx.inst_of(l)
+            res = i if i is None or i is UNKNOWN else (i.period == r.period and r.start <= i.t < r.end)
+            res = False if res is None else res
+        elif isinstance(r, StateIntervals):         # an instant inside a state (4.5)
+            i = self.ctx.inst_of(l)
+            res = i if i is None or i is UNKNOWN else r.holds_at(i.period, i.t)
+            res = False if res is None else res
         elif isinstance(r, list):
             res = False
             for x in r:
@@ -472,6 +662,15 @@ class Evaluator:
                 return compare(">=", self.count(PS(**{**s.__dict__, "conds": s.conds + [(n.cond, {**env, "__var__": n.var})]})), Q(1, ""), self.ctx)
             neg = Not(n.cond)
             return compare("=", self.count(PS(**{**s.__dict__, "conds": s.conds + [(neg, {**env, "__var__": n.var})]})), Q(0, ""), self.ctx)
+        if isinstance(s, StateIntervals):          # over a state's intervals (4.5)
+            acc = n.kind == "ALL"
+            for ivl, m in s.bindings():             # definite ones are members; possible ones may be
+                r = self.truth(n.cond, {**env, n.var: ivl})
+                r = t_and(m, r) if n.kind == "EXISTS" else t_or(t_not(m), r)
+                acc = t_and(acc, r) if n.kind == "ALL" else t_or(acc, r)
+                if (acc is False and n.kind == "ALL") or (acc is True and n.kind == "EXISTS"):
+                    break
+            return acc
         if not isinstance(s, list):
             raise EvalErr(f"{show(n)}: {n.kind} over {type(s).__name__} is not supported")
         acc = n.kind == "ALL"
@@ -511,7 +710,11 @@ class Evaluator:
     def e_Call(self, n: Call, env):
         f = n.fn
         if f in TRACKING_ONLY:
-            raise NeedsTracking(f"{f}() needs 25 Hz tracking")
+            if self.ctx.tr is None:
+                if f == "position":
+                    return UNKNOWN                       # D-061: unknown on 360 data
+                raise NeedsTracking(f"{f}() needs 25 Hz tracking")
+            return self.tracking_call(f, n, env)
         if f == "count":
             return self.count_arg(n.args[0], env)
         if f in ("lowest_line", "highest_line"):          # D-062
@@ -535,7 +738,7 @@ class Evaluator:
         if f == "gameclock":
             return self.ctx.inst_of(args[0])
         if f == "distance":
-            a, b = args
+            a, b = (self.as_location(x, env) for x in args)
             if a is None or b is None:
                 return None
             if a is UNKNOWN or b is UNKNOWN:
@@ -576,6 +779,11 @@ class Evaluator:
             return UNKNOWN
         if f == "ball":
             t = self.ctx.inst_of(args[0])
+            if t is None or t is UNKNOWN:
+                return t
+            if self.ctx.tr is not None:
+                fi = self.ctx.frame_index(t)
+                return self.ctx.tframe(*fi).ball if fi else None
             fr = self.ctx.m.frames360.get(t.ev.id) if t.ev is not None else None
             return fr.ball if fr is not None else UNKNOWN
         if f == "score":
@@ -593,12 +801,113 @@ class Evaluator:
         raise EvalErr(f"unknown function {f}")
 
     def call_def(self, d: Define, args, env):
-        if d.state:
+        if d.state and self.ctx.tr is None:
             raise NeedsTracking(f"STATE {d.name} needs 25 Hz tracking")
         key = (d.name,) + tuple(memo_key(a) for a in args)
+        if d.state:
+            if key not in self.memo:
+                self.memo[key] = self.state(d, args)
+            return self.memo[key]
         if key not in self.memo:
             self.memo[key] = self.ev(d.body, dict(zip(d.params, args)))   # definitions see only their inputs
         return self.memo[key]
+
+    # ---- tracking (1.5, 1.10, 2.5, 4.5) ----
+    def now(self, env):
+        """The instant a frame function reads: `t` in a STATE body, else the current event's."""
+        t = env.get("t")
+        if isinstance(t, Inst):
+            return t
+        me = env.get("__self__")
+        if isinstance(me, Event):
+            return Inst(me.period, me.t, me)
+        raise EvalErr("a frame function here needs an instant (use it inside a STATE or name t)")
+
+    def pid(self, v):
+        return v.player if isinstance(v, PlayerPos) else v
+
+    def as_location(self, v, env):
+        """D-060: a player stands for its position at the frame."""
+        if isinstance(v, PlayerPos):
+            return v.loc
+        if isinstance(v, str) and not isinstance(v, Zone):
+            if self.ctx.tr is None:
+                return UNKNOWN                            # 360 frames do not identify players (1.3)
+            fi = self.ctx.frame_index(v.at if isinstance(v, Pl) and v.at is not None else self.now(env))
+            return self.ctx.pos(v, *fi) if fi else None
+        return v
+
+    def tracking_call(self, f, n: Call, env):
+        args = [self.ev(a, env) for a in n.args]
+        if any(a is UNKNOWN for a in args):
+            return UNKNOWN
+        if f == "has_ball":
+            inst = self.now(env)
+            poss = self.ctx.poss_at(inst.period, inst.t)
+            return poss is not None and poss.team == args[0]
+        if f == "carrier":
+            fi = self.ctx.frame_index(self.ctx.inst_of(args[0]))
+            return self.ctx.carrier(*fi) if fi else None
+        if f == "position":
+            p, inst = self.pid(args[0]), self.ctx.inst_of(args[1])
+            fi = self.ctx.frame_index(inst)
+            return None if p is None or fi is None else self.ctx.pos(p, *fi)
+        fi = self.ctx.frame_index(self.now(env))
+        if fi is None:
+            return None
+        if f in ("speed", "velocity"):
+            p = self.pid(args[0])
+            if p is None:
+                return None
+            v = self.ctx.velocity(p, *fi)
+            if v is None or v is UNKNOWN:
+                return v
+            return Q(math.hypot(v.x, v.y), "m/s") if f == "speed" else v
+        if f == "closing_speed":                          # how fast the distance shrinks
+            a, b = (self.pid(x) for x in args)
+            if a is None or b is None:
+                return None
+            period, i = fi
+            j = max(0, i - DIFF_FRAMES)
+            pa, pb = self.ctx.pos(a, period, j), self.ctx.pos(b, period, j)
+            qa, qb = self.ctx.pos(a, period, i), self.ctx.pos(b, period, i)
+            if None in (pa, pb, qa, qb):
+                return None
+            if UNKNOWN in (pa, pb, qa, qb) or i == j:
+                return UNKNOWN
+            dt = (i - j) / self.ctx.tr.periods[period].hz
+            return Q((math.dist(pa, pb) - math.dist(qa, qb)) / dt, "m/s")
+        raise EvalErr(f"unknown function {f}")
+
+    def state(self, d: Define, args) -> StateIntervals:
+        """4.5: evaluate the body frame by frame, then runs -> BRIDGE -> FOR."""
+        items = []
+        base = dict(zip(d.params, args))
+        for period, tp in sorted(self.ctx.tr.periods.items()):
+            hz = tp.hz
+            vals = []
+            for i in range(tp.size):
+                vals.append(self.truth(d.body, {**base, "t": Inst(period, tp.t(i))}))
+            pos_runs = runs(vals, lambda v: v is not False)
+            def_runs = runs(vals, lambda v: v is True)
+            g = self.ev(d.bridge, {}).v if d.bridge is not None else None
+            if g is not None:                     # join across gaps of false frames only (D-059)
+                pos_runs = bridge(pos_runs, vals, g, hz)
+                def_runs = bridge(def_runs, vals, g, hz)
+            dmin = self.ev(d.min_len, {}).v if d.min_len is not None else 0.0
+            ok = lambda r: (r[1] - r[0] + 1) / hz >= dmin - 1e-9
+            pos_runs = [r for r in pos_runs if ok(r)]
+            def_runs = [r for r in def_runs if ok(r)]
+            k = 0
+            for a, b in pos_runs:
+                inside_ = []
+                while k < len(def_runs) and def_runs[k][0] <= b:
+                    if def_runs[k][0] >= a:
+                        inside_.append(Ivl(period, tp.t(def_runs[k][0]), tp.t(def_runs[k][1]) + 1 / hz))
+                    k += 1
+                items.append((Ivl(period, tp.t(a), tp.t(b) + 1 / hz), inside_))
+            self.memo.clear() if len(self.memo) > 400000 else None
+        return StateIntervals(items)
 
     def angle_back(self, e: Event):
         if e.location is None or e.end_location is None:
@@ -664,6 +973,10 @@ class Evaluator:
                 return False
         return True
 
+    def probe(self, s: PS, keeper: bool):
+        """Membership of an unseen player of this set with its position unknown."""
+        return self.member(s, PlayerPos(s.role, UNKNOWN, None, False, keeper))
+
     def unseen_classes(self, s: PS, one_point=False):
         """Yield (count, [sample PlayerPos]) for unseen outfield players and an unseen keeper."""
         pts = self.ctx.samples(s.frame)
@@ -671,12 +984,13 @@ class Evaluator:
             pts = pts[:1]
         for n, kp in ((s.unseen_outfield, False), (s.unseen_keeper, True)):
             if n:
-                yield n, (PlayerPos(s.role, p, None, False, kp) for p in pts)
+                yield n, (PlayerPos(s.role, p, None, False, kp) for p in pts), kp
 
     def count(self, s: PS):
         """Cached: the same count for the same event comes up again for every list that contains it."""
         try:
-            key = (id(s.frame), s.role, s.unseen_outfield, s.unseen_keeper, tuple(
+            fk = (s.frame.period, s.frame.t) if s.frame is not None and s.frame.kind == "tracking" else id(s.frame)
+            key = (fk, s.role, s.unseen_outfield, s.unseen_keeper, tuple(
                 (id(c), tuple((v, stable_key(cenv[v])) for v in sorted(names_in(c)) if v in cenv))
                 for c, cenv in s.conds))
             hash(key)
@@ -694,7 +1008,14 @@ class Evaluator:
             lo += r is True
             hi += r is not False
         pos_free = self.pos_free(s)
-        for n, samples in self.unseen_classes(s, one_point=pos_free):
+        for n, samples, kp in self.unseen_classes(s, one_point=pos_free):
+            # first with the position unknown: the logic is monotone (2.3), so a definite
+            # answer here holds at every position and the scan below is not needed
+            probe = self.probe(s, kp)
+            if probe is not UNKNOWN:
+                hi += n if probe is not False else 0
+                lo += n if probe is True else 0
+                continue
             can_in, can_out = False, False
             for p in samples:
                 r = self.member(s, p)
@@ -753,7 +1074,10 @@ class Evaluator:
                 (sure if r is True else maybe).append(v)
             fast = self.pos_free(s) and isinstance(of.measure, Name) and of.measure.id in ("x", "y")
             axis = isinstance(of.measure, Name) and of.measure.id in ("x", "y")
-            for n, samples in self.unseen_classes(s, one_point=fast):
+            for n, samples, kp in self.unseen_classes(s, one_point=fast):
+                probe = self.probe(s, kp)
+                if probe is False:         # not a member wherever it stands (see _count)
+                    continue
                 if axis and not fast:      # no grid: a hidden player may or may not count, anywhere
                     a, b = self.ctx.sample_bounds(s.frame, of.measure.id)
                     unit = "m"
@@ -827,8 +1151,23 @@ class Evaluator:
 
         outs = []
         options = [[]]                          # unseen placements: list of extra values
+        lines = f in ("lowest_line", "highest_line")
         for n_must, n_can, vmin, vmax in classes:
-            options = [o + [v] * kk for o in options for kk in {n_must, n_can} for v in (vmin, vmax)]
+            if not lines:   # max, min, mean, sum, k-th: monotone, so the two ends give the range
+                options = [o + [v] * kk for o in options for kk in {n_must, n_can} for v in (vmin, vmax)]
+                continue
+            # lines are not monotone: an unseen player in the middle can join two lines (D-062).
+            # Try every 1 m (STEP) across the range, all together or spread evenly.
+            grid = [vmin + j * STEP for j in range(int((vmax - vmin) / STEP) + 1)] + [vmax]
+            opts = []
+            for kk in {n_must, n_can}:
+                opts += [[v] * kk for v in grid]
+                if kk > 1:
+                    opts.append([vmin + (vmax - vmin) * j / (kk - 1) for j in range(kk)])
+            options = [o + c for o in options for c in opts]
+            if len(options) > 20000:            # too many: fall back to the widest sound range
+                vals_all = sure + maybe + [vmin, vmax]
+                return Rng(min(vals_all), max(vals_all), unit if unit is not None else "m", True)
         for extra in options:
             for inc in ([sure, sure + maybe] if maybe else [sure]):
                 outs.append(stat(inc + extra))
@@ -839,6 +1178,35 @@ class Evaluator:
         mn = len(vals) < len(outs)
         u = unit if unit is not None else "m"
         return Q(lo, u) if lo == hi and not mn else Rng(lo, hi, u, mn)
+
+
+def runs(vals, pred) -> List[Tuple[int, int]]:
+    """Maximal runs of frames (first, last) where pred holds."""
+    out, start = [], None
+    for i, v in enumerate(vals):
+        if pred(v):
+            if start is None:
+                start = i
+        elif start is not None:
+            out.append((start, i - 1))
+            start = None
+    if start is not None:
+        out.append((start, len(vals) - 1))
+    return out
+
+
+def bridge(rs, vals, gap_s, hz):
+    """Join neighbouring runs when the frames between them are all false and the gap is at most gap_s."""
+    out = []
+    for r in rs:
+        if out:
+            a, b = out[-1]
+            gap = range(b + 1, r[0])
+            if (r[0] - b - 1) / hz <= gap_s + 1e-9 and all(vals[j] is False for j in gap):
+                out[-1] = (a, r[1])
+                continue
+        out.append(r)
+    return out
 
 
 def memo_key(a):
@@ -852,6 +1220,10 @@ def memo_key(a):
         return a
     if isinstance(a, Zone):
         return ("Z", a.name)
+    if isinstance(a, Ivl):
+        return ("V", a.period, a.start, a.end)
+    if isinstance(a, PlayerPos):
+        return ("P", a.player, a.loc if a.loc is not UNKNOWN else None)
     return ("O", id(a))
 
 
@@ -933,13 +1305,23 @@ class MatchResult:
             out += v if isinstance(v, list) else [v] if isinstance(v, Event) else []
         return out
 
-    @property
-    def start(self):
-        return min(e.key for e in self.events)
+    def anchors(self):
+        """(key, id) of everything bound that has a time: events, intervals, possessions."""
+        out = [(e.key, e.id) for e in self.events]
+        for n, v in self.bindings.items():
+            if isinstance(v, Ivl):
+                out += [(v.start_key, ("start", n, v)), (v.end_key, ("end", n, v))]
+            elif isinstance(v, Poss):
+                out += [(v.start.key, ("start", n, v.first)), (v.end.key, ("end", n, v.first))]
+        return out
 
     @property
-    def end_event(self) -> Event:
-        return max(self.events, key=lambda e: e.key)
+    def start(self):
+        return min(k for k, _ in self.anchors())
+
+    @property
+    def end_key(self):
+        return max(self.anchors())
 
 
 def conjuncts(n) -> List[Any]:
@@ -993,12 +1375,16 @@ class PatternRun:
         self.base_env = {pat.sides[0]: ctx.zone(side)} if pat.sides else {}
         steps = pat.steps
         self.names = [s.name for s in steps]
+        # steps that are not events (4.5, D-067): player, possession, state
+        self.nonevent: Dict[str, str] = {}
         for s in steps:
-            if s.type == "player" or s.type == "possession" or \
-               (s.type in ctx.defs and ctx.defs[s.type].state):
-                raise NeedsTracking(f"step {s.name} : {s.type}(...) needs 25 Hz tracking"
-                                    if s.type != "possession" else f"possession steps are not run yet ({s.name})")
-            if s.type not in ctx.defs and norm(s.type) not in {norm(x) for x in EVENT_TYPES}:
+            if s.type in ("player", "possession"):
+                self.nonevent[s.name] = s.type
+            elif s.type in ctx.defs and ctx.defs[s.type].state:
+                if ctx.tr is None:
+                    raise NeedsTracking(f"step {s.name} : {s.type}(...) needs 25 Hz tracking")
+                self.nonevent[s.name] = "state"
+            elif s.type not in ctx.defs and norm(s.type) not in {norm(x) for x in EVENT_TYPES}:
                 raise EvalErr(f"unknown event type {s.type}")
         stepnames = set(self.names)
         # split each step's test into a part on the event alone and a part naming other steps
@@ -1012,7 +1398,12 @@ class PatternRun:
             test = None
             for c in own:
                 test = c if test is None else And(test, c)
+            self.own_test = getattr(self, "own_test", {})
+            self.own_test[s.name] = test
             cands = []
+            if s.name in self.nonevent:
+                self.cands[s.name] = []
+                continue
             for i, e in enumerate(ctx.ev):
                 r = self.E.event_test(s.type, e, test, self.base_env)
                 if r is not False:
@@ -1020,13 +1411,17 @@ class PatternRun:
             self.cands[s.name] = cands
         self.ckeys = {k: [c[0] for c in v] for k, v in self.cands.items()}
         # roles of list steps (see docs/interpreter.md, "How a pattern is matched")
-        self.default = {s.name: s.after is None and s.before is None for s in steps}
+        self.default = {s.name: s.after is None and s.before is None and s.name not in self.nonevent
+                        for s in steps}
         self.kind: Dict[str, str] = {}
         for i, s in enumerate(steps):
+            if s.name in self.nonevent:
+                self.kind[s.name] = "nonevent"
+                continue
             if not s.repeated:
                 self.kind[s.name] = "plain"
                 continue
-            has_lower = s.after is not None or i > 0
+            has_lower = s.after is not None or any(x.name not in self.nonevent for x in steps[:i])
             has_upper = s.before is not None or self.next_default(i) is not None
             self.kind[s.name] = ("first" if not has_lower else "last" if not has_upper else "derived")
             if self.kind[s.name] == "last" and pat.within_possession:
@@ -1053,7 +1448,7 @@ class PatternRun:
                 return None
             v = self.ctx.inst_of(self.E.ev(s.after, {**self.base_env, **b}))
             return None if v is None or v is UNKNOWN else v.key
-        keys = [e.key for n in self.names[:i] if n in b
+        keys = [e.key for n in self.names[:i] if n in b and n not in self.nonevent
                 for e in (b[n] if isinstance(b[n], list) else [b[n]])]
         return max(keys) if keys else None
 
@@ -1108,6 +1503,27 @@ class PatternRun:
         if kind in ("derived", "possession"):
             self.bind(i + 1, b, firsts, truth, period, poss)
             return
+        if kind == "nonevent":
+            for v, r in self.nonevent_cands(s, b):
+                vp = v.period if isinstance(v, (Ivl, Poss)) else None
+                if period is not None and vp is not None and vp != period:
+                    continue
+                t = t_and(truth, r)
+                for c in self.dep_test[s.name]:
+                    if names_in(c) & set(self.names) - {s.name} <= set(b):
+                        t = t_and(t, self.E.truth(c, {**self.base_env, **b, s.name: v, "__self__": v}))
+                if t is False:
+                    continue
+                nb = {**b, s.name: v}
+                np_ = period if period is not None else vp
+                b2, t2 = self.materialize(nb, firsts, t, np_, poss)
+                if b2 is None:
+                    continue
+                t2 = self.check_where(b2, t2)
+                if t2 is False:
+                    continue
+                self.bind(i + 1, b2, firsts, t2, np_, poss)
+            return
         lo = self.lower(i, b) if kind != "first" else None
         cands = self.cands[s.name]
         start = bisect.bisect_right(self.ckeys[s.name], lo) if lo is not None else 0
@@ -1137,6 +1553,23 @@ class PatternRun:
             if t2 is False:
                 continue
             self.bind(i + 1, b2, nf, t2, e.period, p_poss)
+
+    def nonevent_cands(self, s: Step, b):
+        """Candidates for a player, possession or state step, with the value of its own test."""
+        kind = self.nonevent[s.name]
+        env = {**self.base_env, **b}
+        test = self.own_test[s.name]
+        if kind == "state":
+            d = self.ctx.defs[s.type]
+            args = [self.E.ev(a, env) for a in s.args]
+            yield from self.E.call_def(d, args, env).bindings()
+            return
+        items = ([Pl(pid, team) for pid, team in sorted(self.ctx.team_of.items(), key=lambda kv: str(kv[0]))]
+                 if kind == "player" else self.ctx.poss)
+        for v in items:
+            r = True if test is None else self.E.truth(test, {**env, "__self__": v})
+            if r is not False:
+                yield v, r
 
     def materialize(self, b, firsts, truth, period, poss):
         """Fill in list steps whose bounds are now known; None if one fails its minimum."""
@@ -1211,6 +1644,8 @@ class PatternRun:
         """D-047: a step without AFTER/BEFORE comes after every event of every earlier step."""
         seen_max = None
         for s in self.p.steps:
+            if s.name in self.nonevent:
+                continue
             evs = b[s.name] if isinstance(b[s.name], list) else [b[s.name]]
             if self.default[s.name] and seen_max is not None and evs and min(e.key for e in evs) <= seen_max:
                 return False
@@ -1232,9 +1667,18 @@ class PatternRun:
                 end = self.ctx.period_end.get(per, vals[1].t)
                 clip = (per, max(0.0, vals[0].t), min(end, vals[1].t))
         else:
-            es = [e for n in r.args for e in (b[n] if isinstance(b[n], list) else [b[n]])]
-            if es:
-                clip = (es[0].period, min(e.t for e in es), max(e.t for e in es))
+            span = []
+            for n in r.args:
+                v = b[n]
+                for x in (v if isinstance(v, list) else [v]):
+                    if isinstance(x, Event):
+                        span += [(x.period, x.t)] * 2
+                    elif isinstance(x, Ivl):
+                        span += [(x.period, x.start), (x.period, x.end)]
+                    elif isinstance(x, Poss):
+                        span += [(x.period, x.start.t), (x.period, x.end.t)]
+            if span:
+                clip = (span[0][0], min(t for _, t in span), max(t for _, t in span))
         return MatchResult(self.p.name, self.ctx.m.us.name, truth, b, clip, self.side)
 
     def select(self) -> List[MatchResult]:
@@ -1246,16 +1690,16 @@ class PatternRun:
                 v = m.bindings[n]
                 seqs.append(v[0].seq if isinstance(v, list) and v else v.seq if isinstance(v, Event) else -1)
             return (0 if m.truth is True else 1, m.start, seqs)
-        best: Dict[str, MatchResult] = {}
+        best: Dict[Any, MatchResult] = {}
         for m in self.results:
-            k = m.end_event.id
+            k = repr(m.end_key)
             if k not in best or rank(m) < rank(best[k]):
                 best[k] = m
         by_start: Dict[Tuple, MatchResult] = {}
         for m in best.values():
             k = m.start
             old = by_start.get(k)
-            if old is None or (m.truth is not True, m.end_event.key) < (old.truth is not True, old.end_event.key):
+            if old is None or (m.truth is not True, m.end_key[0]) < (old.truth is not True, old.end_key[0]):
                 by_start[k] = m
         return sorted(by_start.values(), key=lambda m: m.start)
 
