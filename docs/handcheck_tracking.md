@@ -2,7 +2,7 @@
 
 Tracking answers have no provider label, so they cannot be scored (`docs/scoring.md`). This is the check instead (`docs/interpreter.md`, tracking table).
 
-Reproduce: `python3 scripts/handcheck_tracking.py metrica` and `python3 scripts/handcheck_tracking.py idsse`; for IDSSE possession add `--possession` (`... idsse data/idsse --possession`), and `... idsse data/idsse --strip PERIOD FROM TO home|away` prints the IDSSE events in a window (needs `data/metrica` and `data/idsse`, see `docs/loader_tracking.md`; several minutes each, mostly the interpreter run).
+Reproduce: `python3 scripts/handcheck_more.py` for the second batch (P05, P15, P18, P21, P26, P28, P29, P30, Metrica only, about 15 min), and `python3 scripts/handcheck_tracking.py metrica` and `python3 scripts/handcheck_tracking.py idsse`; for IDSSE possession add `--possession` (`... idsse data/idsse --possession`), and `... idsse data/idsse --strip PERIOD FROM TO home|away` prints the IDSSE events in a window (needs `data/metrica` and `data/idsse`, see `docs/loader_tracking.md`; several minutes each, mostly the interpreter run).
 
 ## Method
 
@@ -19,6 +19,14 @@ Reproduce: `python3 scripts/handcheck_tracking.py metrica` and `python3 scripts/
 | P22 horizontal compactness | Metrica | 11 / 7 | 18 of 18 | 18 of 18 consistent |
 | P22 horizontal compactness | IDSSE | 4 / 7 | 11 of 11 | 6 of 11 agree, 5 disputed (below) |
 | P25 movement to receive | Metrica | 7 / 5 | 12 of 12 (the `moving` state only) | not read |
+| P05 low block | Metrica | 54 true (36 / 18) | 54 of 54 (shape tests, no opposition restart in the 10 s before) | `has_ball(OPP)` not re-done |
+| P15 run ahead of the ball | Metrica | 44 true (26 / 18) | 44 of 44 | possession not re-done |
+| P18 third-man run | Metrica | 13 (12 / 1) | 13 of 13 | n/a (events only) |
+| P26 in-to-out movement | Metrica | 5 | 5 of 5 | n/a |
+| P30 offside to onside | Metrica | 2 | 2 of 2 | n/a |
+| P21 drop when leading late | Metrica | 0 / 0 | independent search finds none either | proxy only |
+| P28 come and go | Metrica | 0 / 0 | independent search finds none either | n/a |
+| P29 pushing the line | Metrica | 0 / 0 | independent search finds none either | n/a |
 
 No answer was wrong on its geometry or speed. For P14 the check also confirms that the runner starts level with or behind their last line, ends beyond it inside `b`, and is never within 2 m of the ball.
 
@@ -49,9 +57,23 @@ Also in the two disputed answers that include a stoppage (away P2 755 s: the bal
 
 These come from event timing and event coverage, not from the tracking arithmetic, which is correct on all 15 IDSSE answers.
 
+## The other tracking queries (Metrica)
+
+`scripts/handcheck_more.py` re-checks P05, P15, P18, P26 and P30 answer by answer, from the raw CSV, with its own versions of the written rules (the speed state, lines by D-062 with a 5 m gap and 2 players, offside position, `in_shape`, the receipt taken from the passes file). The `unknown` answers (3 on P05, 2 on P15) were skipped. Two notes on how much to trust it:
+
+- **It can fail.** With the P15 speed threshold deliberately set to 8.5 m/s instead of 5.5, it rejects all 26 home answers.
+- **My first reading of P18 was wrong.** It flagged 9 of 13 answers because I took the run to belong to `a`'s receiver; the query says it belongs to `b`'s receiver (the third man). After fixing my reading, all 13 verify.
+
+**The three queries with no answers.** For each I searched the raw data for answers the interpreter missed:
+- **P28 come and go:** 2,666 backward-moving runs and 341 forward runs, but not one backward run is followed by a forward run within 0.5 s. So 0 is right, and it is the 0.5 s limit that does it: a player cannot slow from 3 m/s backward and reach 5.5 m/s forward that fast with a 0.2 s speed window. The query as written may never match. I did not find the smallest gap (the search timed out).
+- **P29 pushing the line:** 341 forward runs, 43 start behind and end beyond the last line, and 0 of those 43 have a defender within 4 m of where the run ends, so the later tests never apply.
+- **P21 drop when leading late:** geometry alone (a high line for 30 s, then a low block within 3 min, in period 2 after 35 min) gives 7 candidate pairs for home and 3 for away, so geometry is not what makes it 0. With the event-based possession proxy, home has none (the opponent does not hold the ball long enough), and the one away pair fails because away is not leading (home scored three goals). This relies on a rough possession proxy, as in the Metrica P22 check.
+
+**Not re-done here:** `has_ball` and `possession` (P05, P15, P21), the carrier rule (only "the runner is never within 2 m of the ball" is checked), and P05's closing-speed clause. None of these queries was run on IDSSE by the interpreter.
+
 ## Not checked
 
-- **P05, P15, P18, P21, P26, P28, P29, P30**, the other tracking queries (`docs/interpreter.md` lists them). Their counts are small, so they are a short job each; P21 takes 87 s a team.
+- **The `has_ball` / possession parts of P05, P15 and P21**, and any of these queries on IDSSE.
 - **P25 beyond `moving`:** `first_line` clusters the opponent into lines (`lowest_line`, 5 m gap), and the receipt is derived from a pass. Both need a hand reading of the rule.
 - **P14's carrier rule** ("nearest player of the team in possession within 2 m", D-038). I check the runner is never within 2 m of the ball, which is stronger than needed, so it can't pass wrongly, but it would reject a correct answer where the runner is the carrier for a moment.
 - **IDSSE event times** (late and noisy, 1.7; a fitted `event_time_offset` is still pending). Cause 3 may be partly this.
