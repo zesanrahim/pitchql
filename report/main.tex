@@ -1,0 +1,59 @@
+% PitchQL report. One file per section in sections/, pulled in below.
+% Setup only: section files are stubs. Each stub names its source docs in the repo.
+% Class and packages are a guess (acmart, as assumed in docs/paper_artifacts.tex on
+% kieran/paper-artifacts); replace the preamble with the real one from the draft.
+\documentclass[sigconf]{acmart}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\scriptsize, columns=fullflexible, keepspaces=true,
+        breaklines=true, frame=single, xleftmargin=0pt}
+
+\begin{document}
+
+\title{PitchQL: A Formal Semantics for Declarative Tactical Pattern Queries over Soccer Event and Tracking Data}
+
+\author{Zesan Rahim}
+\author{Kieran Aston}
+\author{Bashir Kadri}
+\author{Kevin Ngeleka}
+\affiliation{\institution{Carleton University}\country{Canada}}
+
+% Written last, once the other sections are final.
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\maketitle
+
+% Order is a guess from the section list; reorder as the draft needs.
+\section{Introduction}\label{sec:intro}
+\input{sections/introduction}
+
+\section{Related Work}\label{sec:related}
+\input{sections/related_work}
+
+\section{Data}\label{sec:data}
+\input{sections/data}
+
+\section{Language and Formal Semantics}\label{sec:semantics}
+\input{sections/semantics}
+
+\section{The Press-Trap Example}\label{sec:presstrap}
+\input{sections/press_trap}
+
+\section{Reference Interpreter}\label{sec:interpreter}
+\input{sections/interpreter}
+
+\section{Evaluation}\label{sec:eval}
+\input{sections/evaluation}
+
+\section{Coverage and Limitations}\label{sec:limits}
+\input{sections/limitations}
+
+\section{Conclusion}\label{sec:conclusion}
+\input{sections/conclusion}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}
