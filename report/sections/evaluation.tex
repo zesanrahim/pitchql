@@ -1,6 +1,35 @@
-Since both of our main datasets are provided by StatsBomb, and since their events dataset contains flags, we are able to validate our work using the same provider's labels. StatsBomb defines their tactical patterns in natural language, e.g., counterpress - pressure within five seconds of an open-play turnover. We can write these as queries in our language, run those queries over the same raw data without access to the flags, and compare our matched events against StatsBomb's manually labelled ones. We can then measure precision and recall for this and diagnose each disagreement. Disagreements will show either a lack of expressiveness for our language, or underspecification in StatsBomb's definition.
+% Sources: docs/scoring.md (labels), docs/holdout_results.md (holdout), Tables tab:sizes and tab:coverage in Related Work (baselines).
+% Label scores are from the full 51-match run in docs/scoring.md; not re-run for this draft.
+% The cross subsection is unchanged from the Overleaf text.
 
-It will be a strength of our project that we get our ground truth for much of our validation from the provider, StatsBomb, themselves.
+\subsection{Provider labels}
+
+StatsBomb's open data carries the provider's own flags, so we could check our queries against them. Seven of the 32 design patterns have a label. We wrote each as a query and ran it on all 51 Euro~2020 matches with 360 data, with each team in turn as US (102 runs per query). The labels were read only after the run: no query reads them, and none was changed to fit its label. An unknown answer counts as no match (Table~\ref{tab:labels}).
+
+\begin{table}[t]
+\caption{Queries scored against StatsBomb's labels, 51 matches. ``Labelled'' counts the events (or possessions) the provider flags.}
+\label{tab:labels}
+\centering\footnotesize
+\begin{tabular}{llrrr}
+\toprule
+Query & Label & Labelled & Precision & Recall \\
+\midrule
+P02 counterpress       & counterpress   & 5309 & 0.56 & 0.45 \\
+P03 counterattack      & From Counter   &  169 & 0.08 & 0.50 \\
+P06 from a corner      & From Corner    &  461 & 1.00 & 1.00 \\
+P07 switch of play     & pass.switch    & 1622 & 1.00 & 0.99 \\
+P19 through ball       & Through Ball   &  345 & 0.04 & 0.16 \\
+P20 shot assist        & shot\_assist   &  833 & 0.97 & 1.00 \\
+P32 from a free kick   & From Free Kick & 1348 & 1.00 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Where the label follows a written rule, the query reproduces it: shot assists (0.97 / 1.00) and switches of play (1.00 / 0.99). P06 and P32 agree by construction, since both ask only for a restart. Where the label is an annotator's judgement, they differ, and the differences are informative.
+\emph{Counterpress} (P02): our query returns only the first pressing action after a turnover, counts lost aerial duels as pressing, and treats every change of possession as a turnover, where StatsBomb seems to flag fewer. A variant written outside the repository, after seeing the labels, that lifts the one-match limit raises recall from 0.45 to 0.77; we report it as a diagnosis, not a result.
+\emph{Through ball} (P19): on 360 data the deepest defender is often outside the visible area, so most answers are unknown. Counting them, recall is 0.91 but precision is 0.02, because our definition accepts any long ball past the last line.
+\emph{Counterattack} (P03): ours is geometric (direct, at least 15.75\,m upfield, from outside the attacking third), while StatsBomb's \texttt{From Counter} is a judgement of how a possession began. Of our 1,030 extra matches, 456 are labelled regular play. The query measures a fast direct attack, not StatsBomb's counter.
+We traced the disagreements on a sample, and \texttt{docs/scoring.md} lists them. Only one tournament was scored, so the ratios check the queries; they do not measure the language.
 
 \subsection{Competing definitions of a cross}
 
@@ -23,6 +52,8 @@ Wyscout   & 328 & 82\% & 47\% \\
 
 All three agree on only 112 of the 444 passes that at least one calls a cross; the other 75\% are disputed (Table~\ref{tab:cross}). Each disagreement traces to one line of a query. Opta alone requires the ball to move inward (we used 5~m). Wyscout's flank is wider ($|y| \geq 11$~m) and excludes set pieces. StatsBomb's published zones catch 98\% of the passes StatsBomb tags, but only 54\% of what they catch is tagged. No corner is tagged as a cross, and most ground passes are not, even though the specification excludes neither. The label therefore follows unwritten rules. Adding ``not a corner'' to our query would raise its score against the label, but we keep the definition as published. One gap showed up: StatsBomb says a cross ``intersects'' the target zone, which is about the ball's path, and PitchQL can only test where a pass ends.
 
-The expressiveness of our language will be validated against several baselines including SQL:2016 \texttt{MATCH\_RECOGNIZE} [insert citation], FlinkCEP [insert citation], and hand-written pandas [insert citation]. For expressible patterns we will list their specification length in lines and tokens, and report patterns we are not able to express and why.
+\subsection{Baselines and holdout}
 
-Once we have defined our language using the design set, we will gather additional items from published papers and match-analysis to form a holdout set that we evaluate our set language against. We will design against provider specifications and tactical writing, then, to completely avoid any items from the holdout set influencing our design we will only form the holdout set after our freeze date. The freeze data is the date after which we do not change the semantics document and grammar any further. Once we have our freeze date we will run the evaluation on our holdout set once. This allows us to investigate whether the language generalizes to different phrasing conventions.
+\paragraph{Baselines.} We wrote six patterns (P01, P03, P05, P09, P13, P27) in SQL:2016 \texttt{MATCH\_RECOGNIZE}~\cite{sql_2016_match_recognize}, FlinkCEP~\cite{apacheflinkcep} and hand-written pandas~\cite{pandas}, and judged the other 26 on paper (Tables~\ref{tab:sizes} and~\ref{tab:coverage}). In tokens, PitchQL is shorter than pandas on 5 of the 6 patterns, than \texttt{MATCH\_RECOGNIZE} on 4, and than FlinkCEP on 3. Of the 26, pandas can express all, \texttt{MATCH\_RECOGNIZE} 3 directly and 22 only with precomputed columns, and FlinkCEP 2 directly and 23 with precomputed columns. One pattern each is beyond \texttt{MATCH\_RECOGNIZE} and FlinkCEP. None of the baseline versions was compiled or run.
+
+\paragraph{Holdout.} After the freeze date we gathered 8 more patterns (P33--P40) from published papers and match analysis, and ran each query once, on StatsBomb and on both tracking sources. The queries were drafted with an AI assistant, and a team member compared each with its sentence. Five of the 8 (P36--P40) were faithful. The three misses were errors in how we wrote the query, not limits of the language: P33 read ``sustained'' as two pressures although the source defines it; P34 returns a loss with no opponent pass, since 0 of 0 satisfies ``at least half''; P35 read ``concession of territory'' as any opponent event in our final third. No corrected version was written, and no query was edited after its run (two syntax errors were fixed before any result was seen). No holdout match was checked against labels or by hand, so this says nothing about whether the matches found are correct. Writing the queries also exposed choices the sentences leave open, such as how much ground counts as ``territory''. On IDSSE, P39 crashed for one team and was not rerun.
