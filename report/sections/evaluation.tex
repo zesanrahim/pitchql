@@ -1,3 +1,28 @@
-% Evaluation: label scores, holdout results, tracking hand check, cross comparison.
-% Source: docs/scoring.md, docs/holdout_results.md, docs/handcheck_tracking.md, docs/open_blockers.md
-% TODO: write this section.
+Since both of our main datasets are provided by StatsBomb, and since their events dataset contains flags, we are able to validate our work using the same provider's labels. StatsBomb defines their tactical patterns in natural language, e.g., counterpress - pressure within five seconds of an open-play turnover. We can write these as queries in our language, run those queries over the same raw data without access to the flags, and compare our matched events against StatsBomb's manually labelled ones. We can then measure precision and recall for this and diagnose each disagreement. Disagreements will show either a lack of expressiveness for our language, or underspecification in StatsBomb's definition.
+
+It will be a strength of our project that we get our ground truth for much of our validation from the provider, StatsBomb, themselves.
+
+\subsection{Competing definitions of a cross}
+
+Opta~\cite{opta_definitions}, StatsBomb~\cite[Appendix~6]{statsbomb} and Wyscout~\cite{wyscout_cross} each publish a definition of a cross. We wrote each one as a PitchQL query and ran all three on 8 Euro 2020 matches (8,295 passes). Each query's header lists the choices its source leaves open. For example, StatsBomb's zones are drawn rather than given as numbers, so we read them off the drawing, with about a yard of error. Wyscout names no target zone.
+
+\begin{table}[t]
+\caption{Three published definitions of a cross, on 8 matches. ``Tagged'' is StatsBomb's own human cross flag (186 passes).}
+\label{tab:cross}
+\centering\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+Definition & Crosses & Tagged found & Share tagged \\
+\midrule
+Opta      & 139 & 58\% & 78\% \\
+StatsBomb & 339 & 98\% & 54\% \\
+Wyscout   & 328 & 82\% & 47\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All three agree on only 112 of the 444 passes that at least one calls a cross; the other 75\% are disputed (Table~\ref{tab:cross}). Each disagreement traces to one line of a query. Opta alone requires the ball to move inward (we used 5~m). Wyscout's flank is wider ($|y| \geq 11$~m) and excludes set pieces. StatsBomb's published zones catch 98\% of the passes StatsBomb tags, but only 54\% of what they catch is tagged. No corner is tagged as a cross, and most ground passes are not, even though the specification excludes neither. The label therefore follows unwritten rules. Adding ``not a corner'' to our query would raise its score against the label, but we keep the definition as published. One gap showed up: StatsBomb says a cross ``intersects'' the target zone, which is about the ball's path, and PitchQL can only test where a pass ends.
+
+The expressiveness of our language will be validated against several baselines including SQL:2016 \texttt{MATCH\_RECOGNIZE} [insert citation], FlinkCEP [insert citation], and hand-written pandas [insert citation]. For expressible patterns we will list their specification length in lines and tokens, and report patterns we are not able to express and why.
+
+Once we have defined our language using the design set, we will gather additional items from published papers and match-analysis to form a holdout set that we evaluate our set language against. We will design against provider specifications and tactical writing, then, to completely avoid any items from the holdout set influencing our design we will only form the holdout set after our freeze date. The freeze data is the date after which we do not change the semantics document and grammar any further. Once we have our freeze date we will run the evaluation on our holdout set once. This allows us to investigate whether the language generalizes to different phrasing conventions.

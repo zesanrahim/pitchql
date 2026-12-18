@@ -1,59 +1,298 @@
-% PitchQL report. One file per section in sections/, pulled in below.
-% Setup only: section files are stubs. Each stub names its source docs in the repo.
-% Class and packages are a guess (acmart, as assumed in docs/paper_artifacts.tex on
-% kieran/paper-artifacts); replace the preamble with the real one from the draft.
-\documentclass[sigconf]{acmart}
-\usepackage{booktabs}
+% Snapshot of the Overleaf sigconf.tex taken 2026-12-18. Overleaf is the source of truth.
+% Only three sections live in report/sections/ (abstract, press_trap, evaluation) and are pulled in with \input;
+% every other section is the snapshot text. Re-export sigconf.tex from Overleaf before editing a section.
+\documentclass[sigconf,nonacm]{acmart}
+
 \usepackage{listings}
 \lstset{basicstyle=\ttfamily\scriptsize, columns=fullflexible, keepspaces=true,
-        breaklines=true, frame=single, xleftmargin=0pt}
+        breaklines=true, frame=single, xleftmargin=0pt,
+        aboveskip=0pt, belowskip=0pt}
+
+\setlength{\tabcolsep}{3pt}   % same column padding in every table
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+
+% Same gap between every caption (above) and its table or code block.
+\captionsetup[figure]{position=top, skip=4pt}
+\captionsetup[table]{position=top, skip=4pt}
+
+\AtBeginDocument{%
+  \providecommand\BibTeX{{%
+    Bib\TeX}}}
 
 \begin{document}
 
 \title{PitchQL: A Formal Semantics for Declarative Tactical Pattern Queries over Soccer Event and Tracking Data}
 
 \author{Zesan Rahim}
+\email{zesanrahim@cmail.carleton.ca}
+\affiliation{%
+  \institution{Carleton University}
+  \city{Ottawa}
+  \state{Ontario}
+  \country{Canada}
+}
 \author{Kieran Aston}
+\email{kieranaston@cmail.carleton.ca}
+\affiliation{%
+  \institution{Carleton University}
+  \city{Ottawa}
+  \state{Ontario}
+  \country{Canada}
+}
 \author{Bashir Kadri}
-\author{Kevin Ngeleka}
-\affiliation{\institution{Carleton University}\country{Canada}}
+\email{bashirkadri@cmail.carleton.ca}
+\affiliation{%
+  \institution{Carleton University}
+  \city{Ottawa}
+  \state{Ontario}
+  \country{Canada}
+}
 
-% Written last, once the other sections are final.
+\renewcommand{\shortauthors}{Rahim, Aston, \& Kadri}
+
+% TODO (whole team): the abstract is still the proposal's. Rewrite it last, in the past tense.
 \begin{abstract}
+
 \input{sections/abstract}
 \end{abstract}
 
 \maketitle
 
-% Order is a guess from the section list; reorder as the draft needs.
-\section{Introduction}\label{sec:intro}
-\input{sections/introduction}
+%% ---------------------------------------------------------------------------
+\section{Introduction}
 
-\section{Related Work}\label{sec:related}
-\input{sections/related_work}
+% From the proposal's Motivation.
+Analysts describe tactics in natural language, but these descriptions vary between analysts, and even provider definitions are underspecified. StatsBomb defines a counterpress as pressure within five seconds of an open-play turnover [insert citation], without stating which clock the window is measured on, what counts as a turnover, or how simultaneous events are ordered. Each hand-written analysis script resolves these ambiguities silently and differently. Existing query languages do not close the gap: SQL:2016 \texttt{MATCH\_RECOGNIZE} [insert citation] has no spatial constructs, and complex event processing languages such as FlinkCEP [insert citation] lack first-class space. No language spans both discrete event data and continuous tracking state. To our knowledge, none accounts for partial visibility either: StatsBomb 360 frames record only the players inside a \texttt{visible\_area} polygon, so a predicate such as ``at least three of our players ahead of the ball'' may be undecidable from the data.
 
-\section{Data}\label{sec:data}
-\input{sections/data}
+% From the proposal's Scope and Exit Criteria.
+We take on Stage~1 sub-project \textbf{P3-a1: Language design and formal semantics} [insert citation]. We expect to meet its three exit criteria: (1)~a specification document covering the data model, type system, abstract syntax, and formal semantics; (2)~at least 90\% of our requirements corpus expressible in the language, reported separately for the design set and the sealed holdout; and (3)~the press-trap example from the program document fully worked through the semantics and executed by our reference interpreter, with its offline and streaming execution sketched by hand. Out of scope are the compiler and optimizer, the live streaming backend, the LLM-assisted authoring interface, and the TactiBench benchmark, which belong to sub-projects P3-a2, P3-b, and P3-c.
 
-\section{Language and Formal Semantics}\label{sec:semantics}
-\input{sections/semantics}
+%% ---------------------------------------------------------------------------
+\section{Related Work}
 
-\section{The Press-Trap Example}\label{sec:presstrap}
+\texttt{MATCH\_RECOGNIZE} is the SQL:2016 [insert citation] feature for finding sequences of data in ordered rows. It requires as arguments an order, a pattern similar to a regex, and a condition for each step. \texttt{MATCH\_RECOGNIZE} is good at finding order and repetition, e.g., ``one or more presses, then a regain''. However, \texttt{MATCH\_RECOGNIZE} lacks several dimensions that are important in the context of soccer. It has no built-in zones or counts of players in a frame, and no way to represent possession and states over a period of time. We can compute these values into the columns before the pattern runs, but then much of the tactical definition sits outside of the query. Additionally, when we write our queries using \texttt{MATCH\_RECOGNIZE} it can only see players that are listed, so we are unable to report ``unknown'' in cases where players are off-screen (StatsBomb 360 freeze frames) without extra logic. Our language incorporates possession, geometry and unknown results natively. We wrote six of the patterns from our corpus in \texttt{MATCH\_RECOGNIZE} (P01, P03, P05, P09, P13, and P27), and ran one (P01). We executed our \texttt{MATCH\_RECOGNIZE} version of the press-trap query (P01) in Trino (Figures~\ref{fig:p01-pitchql} and~\ref{fig:p01-mr}, Table~\ref{tab:p01-run}).
+
+\begin{figure}[t]
+\caption{P01 in PitchQL.}
+\label{fig:p01-pitchql}
+\centering
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+PATTERN left_press_trap ON match M:
+  b  : pass(team = OPP,
+        location IN LeftBuildupThird@OPP){2,};
+  p  : pressure(team = US)+
+        AFTER b.first BEFORE bp;
+  bp : pass(team = OPP,
+        angle_from_straight_back <= 45deg);
+  r  : regain(team = US)
+  WHERE r.location IN OppHalf@US
+    AND same_possession(b.first, bp)
+    AND gameclock(r) - gameclock(bp) <= 8s
+    AND count(players(US, r.t)
+          WHERE x > ball(r.t).x) >= 3
+  RETURN clip(b.first.t - 2s, r.t + 5s);
+\end{lstlisting}
+\end{figure}
+
+\begin{figure}[t]
+\caption{P01 in \texttt{MATCH\_RECOGNIZE}.}
+\label{fig:p01-mr}
+\centering
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\footnotesize]
+SELECT * FROM events
+MATCH_RECOGNIZE (
+  PARTITION BY period
+  ORDER BY t, seq
+  MEASURES FIRST(b.t) AS b_first_t,
+           bp.t AS bp_t, r.t AS r_t
+  ONE ROW PER MATCH
+  AFTER MATCH SKIP PAST LAST ROW
+  PATTERN (b{2,} (p | o)* bp (o | p)* r)
+  DEFINE
+    b  AS type = 'pass' AND team = 'OPP'
+          AND y > 11.3 AND x < -17.5,
+    p  AS type = 'pressure' AND team = 'US',
+    bp AS type = 'pass' AND team = 'OPP'
+          AND back_deg <= 45
+          AND poss_id = FIRST(b.poss_id),
+    r  AS type IN ('recovery','interception',
+                   'tackle_won')
+          AND team = 'US' AND x > 0
+          AND t - bp.t <= 8 AND ahead_cnt >= 3
+);
+\end{lstlisting}
+\end{figure}
+
+\begin{table*}[t]
+\caption{Matches found for P01.}
+\label{tab:p01-run}
+\centering\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+Case & PitchQL & pandas & \texttt{MATCH\_RECOGNIZE} \\
+\midrule
+Real matches (12 runs)                        & 0 & 0 & 0 \\
+Made-up: should match                         & 1 & 1 & 1 \\
+Made-up: regain 8.1 s after the back-pass     & 0 & 0 & 0 \\
+Made-up: our press between their build-up passes & 1 & 1 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Complex event processing involves finding patterns in a live stream of events as they happen. We tried writing our queries in FlinkCEP, a popular open-source tool for live pattern matching [insert citation]. We wrote six of our patterns (P01, P03, P05, P09, P13 and P27) in FlinkCEP to measure their length in both lines and tokens (Table~\ref{tab:sizes}), and to assess their expressiveness (Table~\ref{tab:coverage}). Like PitchQL, FlinkCEP has order, repetition, negation, and time windows. What FlinkCEP lacks is built-in pitch, players, possession and unknown constructs. Spatial checks can be written for FlinkCEP, but they would have to be hand-coded in Java. For PitchQL, those ideas are a part of the language. None of the patterns were actually compiled or run.
+
+\begin{table}[t]
+\caption{Specification length (lines / tokens), excluding comments and precomputed columns.}
+\label{tab:sizes}
+\centering\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+Pattern & PitchQL & pandas & \texttt{MATCH\_RECOGNIZE} & FlinkCEP \\
+\midrule
+P01 & 11 / 144 & 26 / 449 & 17 / 180 & 19 / 379 \\
+P03 &  9 / 114 & 16 / 267 & 15 / 164 &  8 / 174 \\
+P05 & 17 / 242 & 48 / 627 & 14 /  96 &  6 / 103 \\
+P09 & 14 / 299 & 13 / 159 & 13 / 124 &  8 / 237 \\
+P13 &  8 / 103 & 19 / 303 & 15 / 132 &  8 / 186 \\
+P27 &  5 /  75 & 20 / 272 & 16 / 135 &  2 /  53 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{The other 26 patterns, judged on paper. Y: yes; P: with precomputed columns; N: no.}
+\label{tab:coverage}
+\centering\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+ Baseline & Y & P & N \\
+\midrule
+pandas                 & 26 & 0 & 0 \\
+\texttt{MATCH\_RECOGNIZE} & 3 & 22 & 1 \\
+FlinkCEP               & 2 & 23 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+There are other tools for soccer and other sports that find plays, e.g., Chalkboarding and StratAlign [insert citation]. These tools work using a provided example to find other similar plays. Chalkboarding is a query paradigm for play retrieval, and is template-based and offline [insert citation: program document]. StratAlign finds earlier plays be comparing ball trajectories, and reads the scoreboard to align video clips [insert citation]. The main limit of StatAlign is that is ignores where other players are on the pitch [insert citation: program document]. These tools are not languages like PitchQL, they are retrieval interfaces [insert citation: program document]. ``Queries'' are expressed using examples of previous plays rather than written definitions with precise meaning. In Chalkboarding and StratAlign, there is nothing spanning discrete events and continuous tracking either, and there is no way to compile a single query to both an offline scan as well as a live detector [insert citation: program document]. In contrast, a PitchQL query is a written definition with fixes rules for clocks, possession and off-screen players.
+
+% TODO (Kieran): one paragraph still to write: disagreement over definitions (Bischofberger et al. 2024).
+
+%% ---------------------------------------------------------------------------
+\section{Data}
+
+We used one event source and two tracking sources.
+
+\paragraph{StatsBomb events and 360 frames.} StatsBomb open data~\cite{statsbomb} is a manually annotated log of on-ball actions: about 3,400 events per match, in nested JSON. Each event has a type (pass, shot, pressure, etc.), a timestamp, a pitch location, the acting player, and type-specific attributes (e.g., pass height, shot outcome). We used the 51 Euro 2020 matches, all of which have 360 freeze frames. A 360 frame is an anonymous snapshot of the players visible at an event (flags for teammate, actor and keeper, but no identities), plus a \texttt{visible\_area} polygon. Not every event has a frame: in the final, 4,303 of 4,796 events do (90\%). The frames come from broadcast video, so only on-camera players are listed. This is where unknown answers come from.
+
+\paragraph{Tracking.} Metrica Sample Game~1~\cite{metrica_sampledata} is an anonymised match with 25~Hz positions of every player and the ball, plus events, in normalised coordinates. IDSSE~\cite{idsse} provides one Bundesliga match, 1.~FC K\"oln v FC Bayern M\"unchen (2022/23, matchday 34): in-stadium tracking at 25~Hz with synchronised official events, about 418~MB of XML. Both tracking sources see the whole pitch. Neither has StatsBomb's labels, so tracking results were checked by hand.
+
+\paragraph{One coordinate system.} StatsBomb uses a 120$\times$80 grid, Metrica normalised coordinates, and IDSSE metres from the centre spot. The loaders convert all three to metres with the origin at the centre spot, assuming a 105$\times$68~m pitch where the source gives no size (StatsBomb, Metrica). Teams switch ends at half time, so zones such as ``left'' are defined from a team's own attacking direction, not from fixed coordinates.
+
+StatsBomb data is used under its open-data terms (attribution, non-commercial use), and IDSSE under CC~BY~4.0.
+
+%% ---------------------------------------------------------------------------
+\section{Language and Formal Semantics}
+
+\subsection{Handling off-screen plays}
+
+One primary contribution of our project will be logic for handling queries on data with \texttt{visible\_area} polygons, where part of the play is off-screen. This is the case for StatsBomb 360 data. This is a valuable contribution of our formal semantics because it is a real issue and something that has not been addressed in the literature on this subject.
+
+A real-life analyst would be looking for clips of plays that match their query. For that reason, we will take the following approach in handling off-screen plays:
+
+\begin{itemize}
+    \item Each candidate match evaluates to true, false, or unknown
+    \item Unknown happens when a player-position condition depends on an off-camera part of the pitch
+    \item True matches are returned as definite, unknown as possible, and false are discarded
+    \item The analyst can choose to discard possible matches as well
+\end{itemize}
+
+\subsection{Formal semantics}
+
+The formal semantics will specify what exactly a query denotes. Roughly, it will consist of a set of matches, each a binding of pattern variables to events, players, and time intervals over a match. Some of the decisions our formal semantics will resolve include:
+
+\begin{itemize}
+    \item Handling simultaneous and duplicate timestamps, and what total order we assume over events
+    \item Do patterns reset on possession changes? What counts as a possession change?
+    \item Which clock do we measure time windows on?
+    \item How do we handle negation over intervals and repetition?
+    \item How do we handle players outside the visible area?
+\end{itemize}
+
+The grammar and type system will be over two data models, StatsBomb events and 25 Hz state.
+
+%% ---------------------------------------------------------------------------
+\section{Press-trap Example: Offline and Streaming}\label{sec:press-trap}
+
 \input{sections/press_trap}
 
-\section{Reference Interpreter}\label{sec:interpreter}
-\input{sections/interpreter}
+%% ---------------------------------------------------------------------------
+\section{Reference Interpreter}
 
-\section{Evaluation}\label{sec:eval}
+The reference interpreter evaluates queries directly from the frozen semantics. It is naive on purpose: it shows what a query means, not how to run it fast. It is written in Python 3.9 using only the standard library (about 4,000 lines). It reads three sources: StatsBomb events with 360 freeze frames, Metrica Sample Game~1, and one IDSSE match (1.~FC K\"oln v FC Bayern M\"unchen). Both tracking sources are 25~Hz. It has four parts: a parser for the concrete syntax; a type checker for the static rules (units, lists, argument types); an evaluator; and a command line.
+
+\paragraph{Matching.} Possessions are computed from the event stream before any query runs. Steps are matched in the total order over events (period, time, sequence number). A repeated step binds every qualifying event between its neighbours. Match selection keeps one match per ending event, then one per starting event. Every condition is evaluated in three-valued logic.
+
+\paragraph{Off-screen players.} On a 360 frame, a player outside the visible area could be anywhere in the unseen part of the pitch. The interpreter approximates ``every placement'' with a 1~m grid over the unseen area. A condition is true if it holds at every placement, false if it holds at none, and unknown otherwise. The logic is monotone, so each filter is first evaluated with the position unknown. If that already gives true or false, no scan is needed. This brought the slowest query (P09) from over 90~s to about 35~s. Defensive lines are not monotone (an unseen player in the middle can join either line), so they are always scanned, with a safe fallback above 20,000 placements. A region thinner than 1~m can be missed, which gives a definite answer where the exact rule would give unknown.
+
+\paragraph{Tracking.} A \texttt{STATE} is evaluated at every frame and cut into runs. \texttt{BRIDGE} then joins runs across frames that are all false, and \texttt{FOR} drops runs that are too short. A state step binds each definite interval with value true, and each possible interval with value unknown. Speed and velocity are a backward difference over 5 frames (0.2~s). It is backward so the value never uses a future frame, and a streaming run gets the same answer. The ball carrier is the player of the team in possession within 2~m of the ball. On StatsBomb, a query that needs tracking stops with an error rather than guessing.
+
+\paragraph{Choices the interpreter made.} The semantics leaves some details open: the time step for speed, the carrier radius, the grid size, and how a receipt is found when the source has none. Each choice the interpreter made is listed in the repository, so the interpreter does not silently define the language. For example, Metrica has no receipt events, so one is derived from each completed pass. IDSSE gives no arrival time for a pass, so P25 finds nothing there.
+
+\paragraph{Results.} All 32 design queries pass the type checker, and all 32 run on at least one source: 21 on StatsBomb and 11 on tracking. Table~\ref{tab:tracking-demos} shows the three tracking demonstrations. P01 finds no press-trap in 6 StatsBomb matches (12 runs, one per team). A hand check outside the interpreter agrees: of 78 regains within 8~s of a back-pass, 3 follow a left-side build-up and none has a press in between. On matches 3788770 and 3788769, it finds 3 press-traps, including both real examples traced by hand in Section~\ref{sec:press-trap}; every event, time, location and player count agrees with the trace. A hand check of the tracking answers confirmed the geometry and speed of every P14 and P22 answer. On IDSSE, the provider's possession flags dispute 5 of the 11 P22 answers, because our possession rule and the provider's differ. On an Apple M2 laptop with 8~GB of memory, a query takes 0.1--35~s per team on one StatsBomb match, and up to 90~s on a tracking match.
+
+\begin{table}[t]
+\caption{Tracking demonstrations: matches found, with each team as US.}
+\label{tab:tracking-demos}
+\centering\footnotesize
+\begin{tabular}{lrr}
+\toprule
+Query & Metrica (home / away) & IDSSE (K\"oln / Bayern) \\
+\midrule
+P14 run in behind              & 4 / 5  & 1 / 3 \\
+P22 horizontal compactness     & 11 / 7 & 4 / 7 \\
+P25 movement to receive        & 7 / 5  & 0 / 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ---------------------------------------------------------------------------
+\section{Evaluation}
+
 \input{sections/evaluation}
 
-\section{Coverage and Limitations}\label{sec:limits}
-\input{sections/limitations}
+%% ---------------------------------------------------------------------------
+\section{Coverage and Limitations}
 
-\section{Conclusion}\label{sec:conclusion}
-\input{sections/conclusion}
+% From the proposal's Corpus section.
+Our corpus will consist of roughly 30--35 patterns, selected with a focus on construct diversity rather than representativeness. This means focusing on items that stress negation, repetition, set quantifiers, nested time windows, interval predicates, etc. to force actual design decisions for our formal semantics. This means that our eventual coverage will not directly indicate coverage over patterns commonly used by analysts, but rather, coverage over a deliberately difficult set of patterns.
+
+We will select our corpus items from the following sources in order: provider specifications, then coaching and tactical-analysis writing. After we freeze our semantics document and grammar, operational definitions in published papers \& match-analysis will be gathered to form the holdout. Our corpus will be split up into a design set to work from and a holdout set - gathered after the freeze date - that we do not touch until the language is set.
+
+Everything will be collected with full provenance, kept in the form of a single versioned JSON file within our project repository [insert citation]. This file will include the following for each pattern/source:
+
+\begin{itemize}
+    \item Stable source identifier with retrieval data
+    \item Verbatim source sentence
+    \item Our own canonical paraphrase
+    \item Concept name
+    \item Which semantic constructs it exercises
+    \item Which data model it requires
+    \item Its split assignment (design set or holdout set)
+\end{itemize}
+
+%% ---------------------------------------------------------------------------
+\section{Conclusion}
+
+PitchQL is a declarative language for tactical patterns over soccer event and tracking data. Its semantics was frozen before the interpreter was finished and before the holdout set was gathered. All 32 design patterns were written as queries, and a naive reference interpreter runs every one of them, on StatsBomb events and 360 frames or on 25~Hz tracking from Metrica and IDSSE. Three-valued answers let a query on partly visible data return possible matches instead of wrong ones. The press-trap was worked by hand, offline and streaming, and the interpreter agrees with the hand traces on two real matches.
+
+Against StatsBomb's labels, the queries reproduce a label almost exactly when it follows a written rule (shot assists, switches of play, possessions from a set piece), and disagree when it rests on an annotator's judgement (counterpress, through ball, counterattack). On the holdout set, 5 of 8 queries were faithful to their sentence; the three misses were errors in writing the query, not limits of the language. Three published definitions of a cross agree on only 112 of 444 passes, which shows why a definition needs to be written precisely.
+
+Future work includes a test for a ball's path crossing a zone, compiling queries to offline and streaming plans (P3-a2), the animation viewer, and checking the holdout matches by hand.
 
 \bibliographystyle{ACM-Reference-Format}
-\bibliography{refs}
+\bibliography{references}
 
 \end{document}

@@ -1,3 +1,7 @@
-% Abstract. Write last. The viewer moved to the backlog (docs/response_to_reviewers.md); do not promise it.
-% Source: results of all other sections
-% TODO: write this section.
+  We propose to deliver a written formal semantics for a language with 90\% or more coverage over a corpus of 30--35 tactical patterns, along with a reference interpreter over StatsBomb events and 360 freeze frames and an animation viewer providing a 2-D overhead view of segments of matches, with visible area indicated and with step-through controls.
+
+  We will provide multiple layers of validation, including on a holdout set of patterns from match-analysis transcripts and operational definitions from published papers. Our primary validation will be on provider-labelled tactical patterns. The expressiveness of our language will be validated against the following baselines: SQL:2016 \texttt{MATCH\_RECOGNIZE} [insert citation]; FlinkCEP [insert citation]; hand-written pandas [insert citation].
+
+  The data and corpus will be collected with full provenance, kept in the form of a single versioned JSON file within our project repository.
+
+  One contribution will be the handling of queries on StatsBomb 360 freeze frames with limited visible area. e.g., camera-based tracking with only part of the pitch in frame. Each candidate match will evaluate to either true, false, or unknown. True matches are returned as definite, unknown as possible, and false are discarded.
