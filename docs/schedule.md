@@ -1,7 +1,7 @@
 # Schedule (draft)
 
 ## Dec 6-8
-- **Everyone:** approve proposed data model decisions; data is StatsBomb, Metrica and IDSSE
+- **Everyone:** approve data model decisions (signed off Dec 18); data is StatsBomb, Metrica and IDSSE
 - **Everyone:** write corpus patterns in rough syntax (Kieran P01-P08, Kevin P09-P16, Zesan P17-P24, Bashir P25-P32)
 - **Kieran:** type system (reject nonsense like `location <= 8s`)
 - **Kevin:** review type system; pull StatsBomb labels (e.g. `counterpress: true`) as the answer key
