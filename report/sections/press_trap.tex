@@ -1,1 +1,42 @@
-% TODO: Kieran (offline, docs/press_trap_offline.md) and Kevin (streaming).
+% Sources: docs/press_trap_offline.md (offline), docs/press_trap_streaming.md (streaming), queries/P01.pql.
+% All numbers are copied from those files; nothing was re-run for this draft.
+% Size target: about 0.75 page (the paper limit is 7 pages in total).
+% Uses Figure~\ref{fig:p01-pitchql} and Table~\ref{tab:p01-run}, both already in Related Work.
+
+The press-trap is the example the program document sets as the exit test for the language: ``opponent builds up on the left, our press forces a back-pass, and within eight seconds we regain possession in their half with at least three players ahead of the ball.''
+Figure~\ref{fig:p01-pitchql} is our query (P01).
+The sentence leaves three things open, and the language makes the author choose.
+\emph{Which clock} measures ``within eight seconds'': we use the game clock, from the back-pass to the regain (our paraphrase counted from the first pass).
+\emph{When} ``ahead of the ball'' is measured: at the regain, with the ball at the regain event's location.
+\emph{What} ``regain'' means: our recovery, interception or won tackle, with no established control required.
+The query is stricter than the sentence: two or more left-side build-up passes, unbroken opponent possession, and a back-pass within $45^\circ$ of straight back.
+
+\paragraph{Offline.}
+Take a made-up period in which we attack toward $+x$: opponent passes e0, e1, e2 at $t=1,2,3$\,s in their left build-up zone, our pressure e3 at 5\,s, an opponent pass e4 at 10\,s that goes 15\,m straight back, and our recovery e5 at 15\,s at $x=30$, with four of our players past the ball in a fully visible frame.
+Offline, the plan filters each step on the event alone, joins the candidates in step order, reads the frame only for the \texttt{WHERE} conditions, and then selects one match per ending event and per starting event.
+Two combinations survive the join: build-up e0--e2, and build-up e1--e2.
+Both pass the conditions ($15-10=5\le 8$\,s, in their half, four players ahead), they end at the same event, and the earlier start wins.
+The result is \emph{true}, with clip 0--20\,s.
+Moving the regain to 18.1\,s gives \emph{false}; seeing only part of the pitch, so that the count is between 2 and 3, gives \emph{unknown}.
+
+\paragraph{Streaming.}
+A streaming run reads events once, in the same total order, and an event is final only after the clock has passed its time.
+For P01 it keeps six registers: the ball holder, the first build-up pass and their count (capped at 2), our latest pressure, the pending back-passes, and the matches already reported.
+The 8\,s window is a timer on each pending back-pass.
+The machine keeps only the earliest build-up pass, which is safe here because the selection prefers the earliest start and nothing in the query reads the rest of the list.
+On the made-up period it reports the same match.
+It differs only in when it knows: the match is complete at e5 but is reported only once the clock has passed 15\,s, and the clip ends at 20\,s.
+An unknown match can be replaced by a true one from the same start, and a \emph{settled} message follows once the 8\,s window has closed; a true match is never withdrawn.
+
+\paragraph{Real matches.}
+Run on the 51 Euro~2020 matches with 360 data, with each team in turn as US, the query returns 10 true and 4 unknown matches.
+We traced two true matches event by event: North Macedonia v Netherlands (regain 1.4\,m inside their half, six visible players ahead) and Russia v Denmark (back-pass at $44^\circ$, three visible players ahead).
+The interpreter returns both as true, with clips 10:41.0--11:00.3 and 1:29.4--1:55.2; the streaming machine agrees (on event tables copied by hand); and \texttt{tests/test\_\allowbreak press\_\allowbreak trap\_\allowbreak real.py} checks the event tables against the StatsBomb files.
+Both sit near a boundary, and StatsBomb locations are hand-tagged, so a small error could remove either.
+The four unknown matches were not traced.
+
+\paragraph{Compilation.}
+Both plans are paper designs; no compiler is built.
+Offline, the query becomes one database query (window function for possessions, one filtered table per step, a join, two rankings for selection); we ran that SQL in SQLite, not DuckDB, on the made-up period and two variants, and it matched the interpreter.
+Streaming adds timers and a hold-back for tied events to the registers above.
+The query tests only the order of events, not that the press caused the back-pass, and we measured no latency.
