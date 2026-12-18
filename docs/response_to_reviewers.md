@@ -6,9 +6,9 @@ Per-question status is tracked in `docs/feedback.md`. This page gives the short 
 
 1. **Unseen players in a count (P01).** A count over a 360 frame is a range: the lower bound is the players listed, the upper bound adds unseen players who could be there. "At least k" is true if the lower bound reaches k, false if the upper bound is below k, unknown in between. See `docs/semantics.md` 1.5 and D-027, tested in `tests/test_interpreter.py`.
 2. **Freeze date and holdout.** Freeze is Dec 12. Holdout patterns are gathered after it from published papers and match analysis, and tested once (`docs/schedule.md`).
-3. **Who decides a pattern is "expressed".** D-064: it parses, its header lists every deviation from the source sentence, no deviation changes what the sentence is about, and a second person agrees. Checkers rotate (Kevin P01-P08, Zesan P09-P16, Bashir P17-P24, Kieran P25-P32). Kevin has agreed; the others have not yet confirmed.
-4. **Tracking predicates.** D-065: P14, P22 and P25, run on IDSSE and Metrica. They cover a state inside a possession, states in sequence, and a state followed by an event (semantics 1.10, 4.5). Confirmed by Kieran and Kevin; Zesan and Bashir not yet.
-5. **Baselines.** D-066: six patterns (P01, P03, P05, P09, P13, P27) are written in full in pandas, MATCH_RECOGNIZE and FlinkCEP. The other 26 are argued in a table. Bashir has not yet confirmed.
+3. **Who decides a pattern is "expressed".** D-064: it parses, its header lists every deviation from the source sentence, no deviation changes what the sentence is about, and a second person agrees. Checkers rotate (Kevin P01-P08, Zesan P09-P16, Bashir P17-P24, Kieran P25-P32). Signed off by the whole team, Dec 18.
+4. **Tracking predicates.** D-065: P14, P22 and P25, run on IDSSE and Metrica. They cover a state inside a possession, states in sequence, and a state followed by an event (semantics 1.10, 4.5). Signed off by the whole team, Dec 18.
+5. **Baselines.** D-066: six patterns (P01, P03, P05, P09, P13, P27) are written in full in pandas, MATCH_RECOGNIZE and FlinkCEP. The other 26 are argued in a table. Signed off by the whole team, Dec 18.
 6. **Shared grammar/AST with Kevin Ngeleka and P3-c by mid-November.** We did not do this. We have not shared our grammar with P3-c or agreed one with them, and the date has passed. Our grammar (semantics 3.2) is frozen as our own.
 7. **Viewer as a stretch goal.** Done. See below.
 8. **Provider-flag (Tier A) experiment shared with P3-c.** We did not do this. We have not coordinated with the P3-c team, so any Tier A run here is ours alone and not shared with them.
@@ -30,7 +30,7 @@ Per-question status is tracked in `docs/feedback.md`. This page gives the short 
   - About 400 MB of XML tracking per match.
   - IDSSE event times are late and noisy (about 0.45 s early on the sample; 4 m or more of error for patterns that read tracking at an event's time, 1.7).
   - IDSSE has no Pressure, Carry, Ball Receipt or Dribble events, so these are derived from tracking (D-019).
-- **Caveat:** D-001 is still marked proposed. Zesan and Bashir have not confirmed it.
+- **Sign-off:** D-001 was signed off by the whole team on Dec 18.
 
 ### Other changes
 - **Corpus:** 32 patterns (`corpus/corpus_2.yaml` v0.3.0, P01-P32), down from 44 in the first corpus. The proposal planned 30-35, at the low end of the program's 30-50.
